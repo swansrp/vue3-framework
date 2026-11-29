@@ -7,7 +7,9 @@
     <div
       v-if="title"
       class="ln-switcher-flyout__head"
-    >{{ title }}</div>
+    >
+      {{ title }}
+    </div>
     <template
       v-for="node in nodes"
       :key="String(node.key ?? node.path)"

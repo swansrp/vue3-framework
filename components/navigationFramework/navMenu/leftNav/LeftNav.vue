@@ -148,7 +148,9 @@
         </div>
         <template #overlay>
           <div class="ln-switcher-panel">
-            <div class="ln-switcher-panel__head">切换功能模块</div>
+            <div class="ln-switcher-panel__head">
+              切换功能模块
+            </div>
             <div class="ln-switcher-panel__list">
               <template
                 v-for="node in visibleTops"
@@ -297,8 +299,8 @@ import { CheckOutlined, DownOutlined, RightOutlined, SwapOutlined } from '@ant-d
 import { LocationQueryRaw, useRouter } from 'vue-router'
 
 
-import SubNav from '@/framework/components/navigationFramework/navMenu/subNav/SubNav.vue'
 import SwitcherCascadeList from '@/framework/components/navigationFramework/navMenu/leftNav/SwitcherCascadeList.vue'
+import SubNav from '@/framework/components/navigationFramework/navMenu/subNav/SubNav.vue'
 import { getTitlePathByKey } from '@/framework/hooks/initKeysAndRouteInNav'
 import { getQueryObject } from '@/framework/network/utils'
 import pinia from '@/framework/store'
