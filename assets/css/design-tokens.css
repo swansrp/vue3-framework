@@ -32,6 +32,8 @@
      - 阴影：--shadow-*（sm / md / lg / glow / elevated / tab / card 等）
      - 卡片：--card-*（gradient / accent-top）
      - 导航/顶栏：--left-nav-*、--top-header-*、--nav-*、--header-* 全套
+     - 统一侧栏：--ln-text-strong / --ln-text / --ln-text-muted / --ln-accent
+       （深色侧栏主题必须覆盖为白系，见 :root 内「统一侧栏局部调色板」注释）
      - 顶栏细节：--header-avatar-*、--header-role-*、--header-user-name-*、
        --header-status-*、--header-setting-* 以及 --topnav-*
 
@@ -142,6 +144,19 @@
   --nav-selected-text-shadow: none;              /* 文字发光 */
   --nav-selected-indicator-width: 3px;           /* 指示线宽度（经典蓝6px） */
   --nav-indicator-animation: none;               /* 脉冲动画 */
+
+  /* ===================================================================
+     统一侧栏局部调色板（U127 引入，2026-11-29 起主题感知）
+     LeftNav 的 ln-* 组件（条目/组标签/贴底切换器）引用。浅色侧栏主题
+     （indigo/ocean/navy/amber/mokShu）沿用演示壳同款实色蓝灰；深色
+     侧栏主题（classic/dark/oceanBlue/plsintec/plsintecDark）在各主题
+     块内覆盖为白系浅色值——原 U127 容器级硬编码在这些主题下是
+     「深字配深底」不可读。
+     =================================================================== */
+  --ln-text-strong: #20242c;                     /* 模块名等强文字 */
+  --ln-text: #4d5361;                            /* 条目正文 */
+  --ln-text-muted: #878e9c;                      /* 组标签/辅助行 */
+  --ln-accent: var(--accent);                    /* 悬停/组定位强调色 */
 
   /* ===================================================================
      TopNav — 顶部水平导航
@@ -449,6 +464,11 @@
   --left-nav-bg: #16161a;
   --left-nav-blur: none;
   --left-nav-border: 1px solid var(--border-subtle);
+  /* --- 统一侧栏调色板（深色侧栏 → 白系浅色文字族） --- */
+  --ln-text-strong: rgba(255, 255, 255, 0.92);
+  --ln-text: rgba(255, 255, 255, 0.65);
+  --ln-text-muted: rgba(255, 255, 255, 0.42);
+  --ln-accent: var(--accent-light);
   --top-header-bg: #16161a;
   --top-header-blur: none;
   --top-header-border: 1px solid var(--border-subtle);
@@ -600,6 +620,11 @@
   --left-nav-bg: linear-gradient(135deg, #1a2332, #1a1f36);
   --left-nav-blur: none;
   --left-nav-border: none;
+  /* --- 统一侧栏调色板（深色侧栏 → 白系浅色文字族） --- */
+  --ln-text-strong: rgba(255, 255, 255, 0.92);
+  --ln-text: rgba(255, 255, 255, 0.65);
+  --ln-text-muted: rgba(255, 255, 255, 0.42);
+  --ln-accent: var(--accent-light);
   --top-header-bg: #ffffff;
   --top-header-blur: none;
   --top-header-border: none;
@@ -816,6 +841,11 @@
   --left-nav-bg: #3a3a3a;
   --left-nav-blur: none;
   --left-nav-border: none;
+  /* --- 统一侧栏调色板（深色侧栏 → 白系浅色文字族） --- */
+  --ln-text-strong: rgba(255, 255, 255, 0.92);
+  --ln-text: rgba(255, 255, 255, 0.72);
+  --ln-text-muted: rgba(255, 255, 255, 0.5);
+  --ln-accent: #7e97ff;
   --top-header-bg: #ffffff;
   --top-header-blur: none;
   --top-header-border: 1px solid #ebeef5;
@@ -933,6 +963,11 @@ html[data-theme='plsintec'] body {
   --left-nav-bg: #1e1e1e;
   --left-nav-blur: none;
   --left-nav-border: 1px solid #414243;
+  /* --- 统一侧栏调色板（深色侧栏 → 白系浅色文字族） --- */
+  --ln-text-strong: rgba(255, 255, 255, 0.92);
+  --ln-text: rgba(255, 255, 255, 0.65);
+  --ln-text-muted: rgba(255, 255, 255, 0.42);
+  --ln-accent: var(--accent-light);
   --top-header-bg: #1e1e1e;
   --top-header-blur: none;
   --top-header-border: 1px solid #414243;
@@ -1106,6 +1141,11 @@ pre .hljs-strong { font-weight: bold; }
   --left-nav-bg: linear-gradient(135deg, #1a2332, #1a1f36);
   --left-nav-blur: none;
   --left-nav-border: none;
+  /* --- 统一侧栏调色板（深色侧栏 → 白系浅色文字族） --- */
+  --ln-text-strong: rgba(255, 255, 255, 0.92);
+  --ln-text: rgba(255, 255, 255, 0.65);
+  --ln-text-muted: rgba(255, 255, 255, 0.42);
+  --ln-accent: var(--accent-light);
   --top-header-bg: #ffffff;
   --top-header-blur: none;
   --top-header-border: none;
@@ -1263,6 +1303,16 @@ html[data-theme="oceanBlueDark"] .history-tags {
   --ln-text-strong: #e6eef8;
   --ln-text: #b9c8dc;
   --ln-text-muted: #8296ad;
+}
+
+/* U127 页签文字调色板在深色内容区主题下的回填：.history-tabs 在组件内把 --ln-*
+   钉在元素自身（继承打不进去），须 html[data-theme] 直接命中翻成白系（dark 主题页签
+   栏底随 --history-tab-bg 变深 #141416，浅色字会深字配深底） */
+html[data-theme="dark"] .history-tags,
+html[data-theme="plsintecDark"] .history-tags {
+  --ln-text-strong: rgba(255, 255, 255, 0.9);
+  --ln-text: rgba(255, 255, 255, 0.62);
+  --ln-text-muted: rgba(255, 255, 255, 0.4);
 }
 
 /* U135-b workbench 页面深色适配（监理日志/旁站记录）：html[data-theme] 高特异性穿透

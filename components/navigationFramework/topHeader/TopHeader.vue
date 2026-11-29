@@ -646,9 +646,9 @@ onMounted(() => {
   justify-content: center;
   width: 34px;
   height: 34px;
-  background: linear-gradient(135deg, #1e6cb4, #114d83);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.2)), var(--accent, #1a63a8);
   border-radius: 10px;
-  box-shadow: 0 3px 10px rgba(26, 99, 168, 0.35);
+  box-shadow: 0 3px 10px var(--accent-glow, rgba(26, 99, 168, 0.35));
   overflow: hidden;
 }
 
@@ -772,7 +772,7 @@ onMounted(() => {
 
 .top_user:hover {
   /* U126：右上角融入海蓝工作台——悬停海蓝薄纱（与侧栏条目/页签 hover 同款） */
-  background: rgba(26, 99, 168, 0.08);
+  background: var(--accent-soft, rgba(26, 99, 168, 0.08));
 }
 
 /* 用户头像区域 */
@@ -783,16 +783,16 @@ onMounted(() => {
 
 .user-avatar {
   /* U133 头像瓦片化：品牌族渐变底＋白图标（与 logo/模块瓦片同族，退役 antd 默认灰圆） */
-  background: linear-gradient(135deg, #1e6cb4, #114d83) !important;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.2)), var(--accent, #1a63a8) !important;
   color: #fff !important;
-  border: 2px solid rgba(26, 99, 168, 0.35);
-  box-shadow: 0 2px 8px rgba(26, 99, 168, 0.3);
+  border: 2px solid var(--accent-mid, rgba(26, 99, 168, 0.35));
+  box-shadow: 0 2px 8px var(--accent-glow, rgba(26, 99, 168, 0.3));
   transition: all var(--transition-fast);
 }
 
 .user-avatar:hover {
-  border-color: #1a63a8;
-  box-shadow: 0 3px 12px rgba(26, 99, 168, 0.4);
+  border-color: var(--accent, #1a63a8);
+  box-shadow: 0 3px 12px var(--accent-glow, rgba(26, 99, 168, 0.4));
   transform: translateY(-1px);
 }
 
@@ -825,14 +825,14 @@ onMounted(() => {
 
 .user-role {
   font-size: 11px;
-  color: #1a63a8;
+  color: var(--accent, #1a63a8);
   line-height: 1;
   display: inline-block;
   max-width: 100px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  background: rgba(26, 99, 168, 0.08);
+  background: var(--accent-soft, rgba(26, 99, 168, 0.08));
   border: none;
   border-radius: 999px;
   padding: 2px 8px;
@@ -865,8 +865,8 @@ onMounted(() => {
 }
 
 .theme-toggle-btn:hover {
-  color: #1a63a8 !important;
-  background: rgba(26, 99, 168, 0.08) !important;
+  color: var(--accent, #1a63a8) !important;
+  background: var(--accent-soft, rgba(26, 99, 168, 0.08)) !important;
 }
 
 .setting-button {
@@ -878,8 +878,8 @@ onMounted(() => {
 }
 
 .setting-button:hover {
-  background: rgba(26, 99, 168, 0.08) !important;
-  color: #1a63a8 !important;
+  background: var(--accent-soft, rgba(26, 99, 168, 0.08)) !important;
+  color: var(--accent, #1a63a8) !important;
   box-shadow: none !important;
   transform: none;
 }
@@ -905,7 +905,7 @@ onMounted(() => {
   background: var(--bg-elevated, #fff) !important;
   border: 1px solid var(--border-subtle, #e2eaf3) !important;
   border-radius: 10px !important;
-  box-shadow: 0 6px 20px rgba(26, 99, 168, 0.16) !important;
+  box-shadow: var(--shadow-lg, 0 6px 20px rgba(26, 99, 168, 0.16)) !important;
   padding: 6px !important;
   min-width: 180px !important;
 }
@@ -961,19 +961,19 @@ onMounted(() => {
   background: var(--bg-elevated, #fff);
   border: 1px solid var(--border-subtle, #e2eaf3);
   border-radius: 10px;
-  box-shadow: 0 6px 20px rgba(26, 99, 168, 0.16);
+  box-shadow: var(--shadow-lg, 0 6px 20px rgba(26, 99, 168, 0.16));
   padding: 6px;
 }
 
 .ant-dropdown .ant-dropdown-menu.user-dropdown-menu .ant-dropdown-menu-item {
   margin: 2px 4px;
   border-radius: 8px;
-  color: #4d5361;
+  color: var(--text-secondary, #4d5361);
   transition: all 0.15s;
 }
 
 .ant-dropdown .ant-dropdown-menu.user-dropdown-menu .ant-dropdown-menu-item:hover {
-  background: rgba(26, 99, 168, 0.08);
-  color: #1a63a8;
+  background: var(--accent-soft, rgba(26, 99, 168, 0.08));
+  color: var(--accent, #1a63a8);
 }
 </style>

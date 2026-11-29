@@ -98,9 +98,10 @@ const { isNeedNav } = toRefs(tabStore)
 const navigationStore = useNavigationStore(pinia)
 const routeStore = useRouteStore(pinia)
 
-// U124 统一侧栏（2026-11-28 用户拍板）：full 壳非嵌入态＝左栏自绘「父级组标签＋子级条目」
-// 承载全部顶级模块（LeftNav.vue），横向 topnav 随之冗余 → hide-topnav 撤除；嵌入态
-// （chrome=nav / 墨枢 iframe）零变化，仍走 left-switcher＋a-menu。
+// U124 统一侧栏（2026-11-28 用户拍板，2026-11-29 用户再确认）：full 壳非嵌入态＝左栏
+// 自绘统一侧栏承载导航，横向 topnav 退役（hide-topnav 下发）；「列出下属菜单＋直达」
+// 职能改由贴底切换器面板补齐（LeftNav ln-switcher-panel）。嵌入态（chrome=nav /
+// 墨枢 iframe）零变化，仍走 left-switcher＋a-menu。
 const fullUnifiedSidebar = computed(() => props.chrome === 'full' && !isEmbeddedChrome())
 
 // 左侧整列自动隐藏：当前顶级导航下只剩一个叶子入口时，整列只挂一个与顶部导航重复的入口
@@ -155,7 +156,12 @@ onMounted(() => {
 }
 .content {
   display: flex;
-  flex: 1 0 auto;
+  /* 2026-11-29 用户「左下角切换器要滚动页面才出来」：原 `1 0 auto` 不收缩，内容页把
+     .content 连同侧栏一起撑高到文档高——侧栏 height:100% 跟着长，贴底切换器沉到首屏外。
+     改收缩＋min-height:0 锁死在 #app(视口高 flex 列)剩余空间内：侧栏恒视口高，
+     页面滚动收进 .content-body 内部。 */
+  flex: 1 1 auto;
+  min-height: 0;
   min-width: 0;
   overflow: hidden;
 }
@@ -168,13 +174,15 @@ onMounted(() => {
   min-width: 0;
   height: 100%;
   overflow-x: hidden;
-  overflow-y: hidden;
+  overflow-y: auto;
   background: var(--bg-base);
   box-shadow: inset 1px 0 0 rgba(0, 0, 0, 0.02);
 }
 
 .content-else {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   background: var(--bg-base);
 }
 </style>

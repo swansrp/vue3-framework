@@ -118,6 +118,7 @@
            切过去允许，落地后切换器随之消失）。 -->
       <a-dropdown
         v-if="activeTopNode && !currentTopIsExternal"
+        v-model:open="switcherOpen"
         :trigger="['click']"
         placement="topLeft"
         overlay-class-name="ln-switcher-dropdown"
@@ -149,25 +150,66 @@
           <div class="ln-switcher-panel">
             <div class="ln-switcher-panel__head">切换功能模块</div>
             <div class="ln-switcher-panel__list">
-              <div
+              <template
                 v-for="node in visibleTops"
                 :key="node.path"
-                class="ln-switcher-panel__item"
-                :class="{ 'is-current': node.path === activeTopNode.path }"
-                @click="onPickModule(node)"
               >
-                <span class="ln-switcher-panel__item-icon">
-                  <Icon
-                    v-if="iconOf(node)"
-                    :icon="iconOf(node)"
+                <!-- 2026-11-29 用户拍板：下属菜单**向右弹出**（旧 topnav 下拉语义），
+                     不再面板内联展开——行点击＝跳转（唯一语义），悬停＝右弹下属清单。
+                     当日二次拍板：清单**递归级联**（目录行继续向右弹，非平铺叶子树），
+                     级联渲染收进 SwitcherCascadeList（teleport 到 body，不受面板
+                     overflow 裁剪）；无下属的模块直接一行。 -->
+                <a-dropdown
+                  v-if="node.children && node.children.length > 0"
+                  :trigger="['hover']"
+                  placement="rightTop"
+                  overlay-class-name="ln-switcher-flyout-dropdown"
+                >
+                  <div
+                    class="ln-switcher-panel__item"
+                    :class="{ 'is-current': node.path === activeTopNode.path }"
+                    @click="onPickModule(node)"
+                  >
+                    <span class="ln-switcher-panel__item-icon">
+                      <Icon
+                        v-if="iconOf(node)"
+                        :icon="iconOf(node)"
+                      />
+                    </span>
+                    <span class="ln-switcher-panel__item-label">{{ topTitle(node) }}</span>
+                    <CheckOutlined
+                      v-if="node.path === activeTopNode.path"
+                      class="ln-switcher-panel__item-check"
+                    />
+                    <RightOutlined class="ln-switcher-panel__item-arrow" />
+                  </div>
+                  <template #overlay>
+                    <SwitcherCascadeList
+                      :nodes="node.children"
+                      :title="topTitle(node)"
+                      @pick="(n) => onPickEntry(node, n)"
+                    />
+                  </template>
+                </a-dropdown>
+                <div
+                  v-else
+                  class="ln-switcher-panel__item"
+                  :class="{ 'is-current': node.path === activeTopNode.path }"
+                  @click="onPickModule(node)"
+                >
+                  <span class="ln-switcher-panel__item-icon">
+                    <Icon
+                      v-if="iconOf(node)"
+                      :icon="iconOf(node)"
+                    />
+                  </span>
+                  <span class="ln-switcher-panel__item-label">{{ topTitle(node) }}</span>
+                  <CheckOutlined
+                    v-if="node.path === activeTopNode.path"
+                    class="ln-switcher-panel__item-check"
                   />
-                </span>
-                <span class="ln-switcher-panel__item-label">{{ topTitle(node) }}</span>
-                <CheckOutlined
-                  v-if="node.path === activeTopNode.path"
-                  class="ln-switcher-panel__item-check"
-                />
-              </div>
+                </div>
+              </template>
             </div>
           </div>
         </template>
@@ -251,11 +293,12 @@
 </template>
 
 <script lang="ts" setup>
-import { CheckOutlined, DownOutlined, SwapOutlined } from '@ant-design/icons-vue'
+import { CheckOutlined, DownOutlined, RightOutlined, SwapOutlined } from '@ant-design/icons-vue'
 import { LocationQueryRaw, useRouter } from 'vue-router'
 
 
 import SubNav from '@/framework/components/navigationFramework/navMenu/subNav/SubNav.vue'
+import SwitcherCascadeList from '@/framework/components/navigationFramework/navMenu/leftNav/SwitcherCascadeList.vue'
 import { getTitlePathByKey } from '@/framework/hooks/initKeysAndRouteInNav'
 import { getQueryObject } from '@/framework/network/utils'
 import pinia from '@/framework/store'
@@ -343,6 +386,19 @@ const firstLeafOf = (node: any): any => {
 const onPickModule = (node: any) => {
   if (!node) return
   navigateTo(node, firstLeafOf(node))
+  switcherOpen.value = false
+}
+
+// ── 2026-11-29 用户「新的 topnav 功能做全」→ 当日二次拍板改**右弹级联**：下属菜单
+// 不再面板内联展开（点击折叠/跳转语义分不清＋配色分层乱），模块行 hover 触发嵌套
+// a-dropdown 经 SwitcherCascadeList 递归向右级联（目录行继续右弹），点叶子 navigateTo
+// 直达；行点击恒＝跳转（切模块到首个叶子），唯一语义。选中后收面板 ──
+const switcherOpen = ref(false)
+/** 级联清单选中统一入口：叶子＝直达；目录＝首个叶子（env 无关的手动下钻，
+ * 不依赖 rootPathMode=auto 的守卫改道） */
+const onPickEntry = (top: any, node: any) => {
+  navigateTo(top, node.children?.length ? firstLeafOf(node) : node)
+  switcherOpen.value = false
 }
 
 const iconOf = (n: any) => n?.icon || n?.meta?.icon || ''
@@ -669,15 +725,11 @@ onMounted(() => {
   box-shadow: var(--shadow-nav-divider);
   z-index: 10;
 
-  /* U127 质感修正（2026-11-28 用户「比照演示壳的字体深浅大小颜色，现在看着很廉价」）：
-     ln-* 此前吃 var(--text-secondary/tertiary/primary)，在框架壳被 design-tokens 劫持成
-     rgba(0,0,0,.48/.28/.85) 半透明黑（演示页 .workbench-theme 里才是 #4d5361/#878e9c/#20242c
-     实色蓝灰）——整栏发灰发飘。改容器级局部调色板（--ln-*）硬指向海蓝族实色，绕开全局
-     同名劫持；抗锯齿同步开启（演示壳观感的另一半）。 */
-  --ln-text-strong: #20242c;
-  --ln-text: #4d5361;
-  --ln-text-muted: #878e9c;
-  --ln-accent: #1a63a8;
+  /* U127 质感修正（2026-11-28）：ln-* 曾在容器级硬指向海蓝族实色，绕开 design-tokens
+     半透明黑劫持——但 classic/dark/oceanBlue/plsintec* 等深色侧栏主题下是「深字配深底」
+     不可读（2026-11-29 用户「默认主题颜色搭配不协调」）。改回纯引用：--ln-* 值上收
+     design-tokens（:root 浅色实色蓝灰＝演示壳同款，深色侧栏主题块内覆盖白系浅色）；
+     抗锯齿保留（演示壳观感的另一半）。 */
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
@@ -963,12 +1015,12 @@ onMounted(() => {
 }
 
 .ln-nav::-webkit-scrollbar-thumb {
-  background: rgba(26, 99, 168, 0.22);
+  background: var(--accent-mid, rgba(26, 99, 168, 0.22));
   border-radius: 3px;
 }
 
 .ln-nav::-webkit-scrollbar-thumb:hover {
-  background: rgba(26, 99, 168, 0.4);
+  background: var(--accent-glow, rgba(26, 99, 168, 0.4));
 }
 
 .ln-nav::-webkit-scrollbar-track {
@@ -989,7 +1041,7 @@ onMounted(() => {
 }
 
 .ln-switcher:hover {
-  background: rgba(26, 99, 168, 0.06);
+  background: var(--nav-bg-hover, rgba(26, 99, 168, 0.06));
 }
 
 /* 收起态：只留瓦片钮（开始按钮形态） */
@@ -1009,9 +1061,9 @@ onMounted(() => {
   justify-content: center;
   width: 36px;
   height: 36px;
-  background: linear-gradient(135deg, #1e6cb4, #114d83);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.14), rgba(0, 0, 0, 0.2)), var(--accent, #1a63a8);
   border-radius: 10px;
-  box-shadow: 0 3px 10px rgba(26, 99, 168, 0.35);
+  box-shadow: 0 3px 10px var(--accent-glow, rgba(26, 99, 168, 0.35));
 }
 
 .ln-switcher__tile .anticon {
@@ -1057,12 +1109,35 @@ onMounted(() => {
      弃 antd 裸菜单；overlay 经 portal 渲染，面板自身带全量观感） ====== */
 .ln-switcher-panel {
   min-width: 230px;
-  background: var(--bg-elevated, #fff);
-  border: 1px solid var(--border-subtle, #e2eaf3);
+  /* 2026-11-29 用户「白色背景有点奇怪，左侧菜单是深色背景」：面板跟随**侧栏面**——
+     bg = 侧栏底＋4% 白提亮（深侧栏主题＝深蓝面板像侧栏延伸的开始菜单，浅侧栏主题自动浅面），
+     文字/悬停/边框全走侧栏调色板（--ln-* / --nav-*），不再用 bg-elevated 白面板 */
+  background: linear-gradient(rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.04)), var(--left-nav-bg);
+  border: 1px solid var(--nav-line, rgba(255, 255, 255, 0.08));
   border-radius: 10px;
-  box-shadow: 0 6px 20px rgba(26, 99, 168, 0.16);
+  box-shadow: var(--shadow-lg, 0 6px 20px rgba(26, 99, 168, 0.16));
   padding: 6px;
   overflow: hidden;
+}
+
+/* 展开下属菜单后面板可能很高：列表自身限高滚动（placement=bottomLeft 向上弹出） */
+.ln-switcher-panel__list {
+  max-height: min(60vh, 520px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.ln-switcher-panel__list::-webkit-scrollbar {
+  width: 5px;
+}
+
+.ln-switcher-panel__list::-webkit-scrollbar-thumb {
+  background: var(--nav-toggle-arrow, rgba(255, 255, 255, 0.35));
+  border-radius: 3px;
+}
+
+.ln-switcher-panel__list::-webkit-scrollbar-track {
+  background: transparent;
 }
 
 .ln-switcher-panel__head {
@@ -1070,11 +1145,13 @@ onMounted(() => {
   padding: 8px 10px 9px;
   font-size: 12px;
   font-weight: 550;
-  color: #1a63a8;
-  border-bottom: 1px solid #eef1f5;
+  /* caption 语气弱化：固定标签不再抢 accent 蓝（2026-11-29 用户嫌头部蓝字） */
+  color: var(--ln-text-muted);
+  border-bottom: 1px solid var(--nav-line, rgba(255, 255, 255, 0.08));
 }
 
 .ln-switcher-panel__item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1082,20 +1159,34 @@ onMounted(() => {
   padding: 9px 10px;
   border-radius: 8px;
   font-size: 13.5px;
-  color: var(--ln-text, #4d5361);
+  /* 面板已跟侧栏面：文字回归侧栏调色板（深侧栏主题＝白系，浅侧栏＝深系） */
+  color: var(--ln-text);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
 
 .ln-switcher-panel__item:hover {
-  background: rgba(26, 99, 168, 0.08);
-  color: #1a63a8;
+  background: var(--nav-bg-hover, rgba(255, 255, 255, 0.08));
+  color: var(--ln-text-strong);
 }
 
+/* 当前模块行：白纱底＋近白字，湖蓝只留小面积（左侧指示条＋勾）——深面上大蓝字发 electric */
 .ln-switcher-panel__item.is-current {
-  background: rgba(26, 99, 168, 0.1);
-  color: #1a63a8;
+  background: var(--nav-bg-hover, rgba(255, 255, 255, 0.08));
+  color: var(--ln-text-strong);
   font-weight: 550;
+}
+
+.ln-switcher-panel__item.is-current::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 16px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ln-accent, #1a63a8);
 }
 
 .ln-switcher-panel__item-icon {
@@ -1118,8 +1209,27 @@ onMounted(() => {
 .ln-switcher-panel__item-check {
   flex-shrink: 0;
   font-size: 12px;
-  color: #1a63a8;
+  color: var(--ln-accent, #1a63a8);
 }
+
+/* 模块行右箭头：有下属菜单的标识（悬停行即右弹清单，点击行＝跳转） */
+.ln-switcher-panel__item-arrow {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  font-size: 10px;
+  color: var(--text-tertiary);
+  transition: color 0.15s;
+}
+
+.ln-switcher-panel__item:hover .ln-switcher-panel__item-arrow {
+  color: var(--ln-accent, #1a63a8);
+}
+
+/* 右弹级联清单/子条目样式在 SwitcherCascadeList.vue（独立 scoped 自带，2026-11-29 级联化） */
 
 /* 父级组标签（U131 折叠节）：label＋chevron，点击展开/收起；当前组主色定位 */
 .ln-group {
@@ -1196,7 +1306,9 @@ onMounted(() => {
   width: 3px;
   height: 16px;
   border-radius: 0 3px 3px 0;
-  background: rgba(255, 255, 255, 0.85);
+  /* 主题令牌：classic 深底渐变 pill 上＝白线，浅色主题淡纱 pill 上＝accent 线，
+     mokShu 扁平风 indicator=transparent 自动隐藏 */
+  background: var(--nav-selected-indicator, rgba(255, 255, 255, 0.85));
 }
 
 .ln-item__icon {
@@ -1246,12 +1358,12 @@ onMounted(() => {
 }
 
 :deep(.left-menu::-webkit-scrollbar-thumb) {
-  background: rgba(26, 99, 168, 0.22);
+  background: var(--accent-mid, rgba(26, 99, 168, 0.22));
   border-radius: 3px;
 }
 
 :deep(.left-menu::-webkit-scrollbar-thumb:hover) {
-  background: rgba(26, 99, 168, 0.4);
+  background: var(--accent-glow, rgba(26, 99, 168, 0.4));
 }
 
 :deep(.left-menu::-webkit-scrollbar-track) {
@@ -1366,8 +1478,15 @@ onMounted(() => {
 
 <style>
 /* U130 切换器弹层去 antd 底壳（overlay 走 portal，scoped 不达——overlayClassName 定向剥离，
-   观感全由 .ln-switcher-panel 自带） */
+   观感全由 .ln-switcher-panel 自带）；右弹下属清单同款剥离（2026-11-29） */
 .ant-dropdown.ln-switcher-dropdown {
+  background: transparent;
+  border-radius: 10px;
+  box-shadow: none;
+  padding: 0;
+}
+
+.ant-dropdown.ln-switcher-flyout-dropdown {
   background: transparent;
   border-radius: 10px;
   box-shadow: none;

@@ -118,13 +118,16 @@ const changeActivateKey = (key: string | number) => {
 }
 
 /* ---- 单个页签（U128：鱼骨形状回归＋海蓝配色——右箭头 |---> 基础形；
-     相邻页签以 -10px 咬合、左凹槽透出前一枚箭尾，淡蓝底勾出连续鱼骨链） ---- */
+     相邻页签以 -10px 咬合、左凹槽透出前一枚箭尾，淡蓝底勾出连续鱼骨链。
+     2026-11-29 用户「这个颜色不好看」：选中页签原吃 --nav-selected-bg/--nav-selected-shadow
+     （classic 是给深侧栏选中 pill 的「凹陷按下」渐变＋内阴影），落浅色页签条上发闷——
+     改吃主题品牌色干净渐变（accent-light→accent）＋轻投影，与切换器瓦片同款处理 ---- */
 .tab-item {
   display: flex;
   align-items: center;
   height: 26px;
   padding: 0 26px 0 14px;
-  background: rgba(26, 99, 168, 0.06);
+  background: var(--accent-soft, rgba(26, 99, 168, 0.06));
   cursor: pointer;
   flex-shrink: 0;
   position: relative;
@@ -154,13 +157,15 @@ const changeActivateKey = (key: string | number) => {
 
 /* 悬停：海蓝纱加深（鱼骨形状显形） */
 .tab-item:hover {
-  background: rgba(26, 99, 168, 0.12);
+  background: var(--accent-mid, rgba(26, 99, 168, 0.12));
 }
 
-/* 激活：海蓝渐变实底（鱼骨主刺），白字 */
+/* 激活：主题色实底（鱼骨主刺），白字＋轻投影。
+   2026-11-29 用户「颜色没跟着走」：accent-light 打头的渐变视觉仍是亮蓝，湖蓝主体感弱——
+   改 accent 实底打底＋轻明暗罩出体积（顶部微提亮/尾部微压暗），湖蓝真正占主 */
 .tab-item.tab-active {
-  background: var(--nav-selected-bg, linear-gradient(112deg, #1e6cb4, #114d83));
-  box-shadow: var(--nav-selected-shadow, 0 2px 8px rgba(26, 99, 168, 0.35));
+  background: linear-gradient(112deg, rgba(255, 255, 255, 0.08), rgba(0, 0, 0, 0.16)), var(--accent, #1a63a8);
+  box-shadow: 0 2px 8px var(--accent-glow, rgba(26, 99, 168, 0.35));
   z-index: 10;
 }
 
