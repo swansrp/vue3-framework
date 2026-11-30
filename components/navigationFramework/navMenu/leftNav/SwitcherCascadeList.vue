@@ -17,7 +17,7 @@
       <a-dropdown
         v-if="node.children && node.children.length > 0"
         :trigger="['hover']"
-        placement="rightTop"
+        :placement="('rightTop' as any)"
         overlay-class-name="ln-switcher-flyout-dropdown"
       >
         <div

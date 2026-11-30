@@ -164,7 +164,7 @@
                 <a-dropdown
                   v-if="node.children && node.children.length > 0"
                   :trigger="['hover']"
-                  placement="rightTop"
+                  :placement="('rightTop' as any)"
                   overlay-class-name="ln-switcher-flyout-dropdown"
                 >
                   <div
@@ -374,7 +374,7 @@ const activeTopIcon = computed(() => activeTopNode.value?.icon || activeTopNode.
 const switcherCount = computed(() => {
   const walk = (nodes: any[]): number =>
     (nodes || []).reduce((s, n) => s + (n.children?.length ? walk(n.children) : 1), 0)
-  return activeTopNode.value ? walk(activeTopNode.value.children) : 0
+  return activeTopNode.value ? walk(activeTopNode.value.children || []) : 0
 })
 
 /** 逐层下钻取该节点树第一个叶子 */
