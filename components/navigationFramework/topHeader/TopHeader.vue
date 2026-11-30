@@ -25,7 +25,7 @@
         v-if="leftNavAutoHidden || !tabStore.leftNavCollapsed"
         class="top_title__text"
       >
-        <span class="top_title__name">{{ minimal ? subSystemTitle : projectName }}</span>
+        <span class="top_title__name">{{ projectName }}</span>
         <span
           v-if="!leftNavAutoHidden && !minimal"
           class="top_title__sub"
@@ -446,7 +446,6 @@ import { setRootPathMode } from '@/framework/router'
 import pinia from '@/framework/store'
 import { dictStore } from '@/framework/store/common'
 import { useTabStore } from '@/framework/store/nav'
-import { useNavigationStore } from '@/framework/store/navigation'
 import { useRouteStore } from '@/framework/store/route'
 import { useTenantStore } from '@/framework/store/tenant'
 import { LIGHT_THEMES, useThemeStore } from '@/framework/store/theme'
@@ -476,15 +475,12 @@ const envSubLabel = computed(() => {
 const userStore = useUserStore(pinia)
 const tabStore = useTabStore(pinia)
 const themeStore = useThemeStore(pinia)
-const navigationStore = useNavigationStore(pinia)
 const routeStore = useRouteStore(pinia)
 const tenantStore = useTenantStore(pinia)
 
-// 子系统名：取当前激活顶部导航节点的标题，回退到项目名
-const subSystemTitle = computed(() => {
-  const node = routeStore.dynamicRoute.find(n => n.path === navigationStore.activeTopNavPath)
-  return node?.title || node?.meta?.title || projectName
-})
+// 品牌名正源＝package.json title（projectName），2026-11-30 用户裁定：两种形态一律恒显，
+// 不随顶级导航切换改写——旧 subSystem 联动建立在「墨枢嵌入＝单业务 topnav」旧前提上，
+// 应用自治后多顶级＋贴底切换器已自带模块名，品牌行不该被切模块改写（该联动退役）。
 
 // "系统管理"顶层菜单节点：后端菜单里有它才有权限，齿轮下拉才显示入口
 const systemManageNode = computed(() => {
