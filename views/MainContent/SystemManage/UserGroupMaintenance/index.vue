@@ -311,10 +311,12 @@ let currentUserGroupCategoryId: Ref<string> = ref('')
 
 let userGroupTreeData: Ref<Array<DataNode>> = ref([])
 // 受控展开：展开状态存父组件，右侧绑定等操作导致树重挂载时收起状态不丢；每次加载数据时默认全展开
-let userGroupExpandedKeys: Ref<string[]> = ref([])
-const collectGroupTreeKeys = (nodes: Array<DataNode>): string[] =>
-  nodes.flatMap(node => [String(node.key), ...collectGroupTreeKeys((node.children || []) as Array<DataNode>)])
-const onGroupTreeExpand = (keys: (string | number)[]) => userGroupExpandedKeys.value = keys.map(k => String(k))
+// 🔴 2026-11-30 修复：后端 UserGroupTreeItem.key 是 Long（JSON 数字），展开 keys 必须原样存取。
+// 之前统一 String() 会让 antd 内部 expandedKeysSet.has(numberKey) 永不命中——树默认收起且点箭头无反应。
+let userGroupExpandedKeys: Ref<Key[]> = ref([])
+const collectGroupTreeKeys = (nodes: Array<DataNode>): Key[] =>
+  nodes.flatMap(node => [node.key as Key, ...collectGroupTreeKeys((node.children || []) as Array<DataNode>)])
+const onGroupTreeExpand = (keys: Key[]) => userGroupExpandedKeys.value = keys
 let inputUserGroupTreeRootNodeName: Ref<string> = ref('')
 
 let addUserGroupNodeVisible: Ref<boolean> = ref(false)
