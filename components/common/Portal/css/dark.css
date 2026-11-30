@@ -987,6 +987,42 @@ html body .dark-content-layout .portal-table .surely-table-row {
     background: linear-gradient(135deg, #22536D, #2A5F7A) !important;
 }
 
+/* Surely 表体纵向滚动条：宽度对齐 + 深色皮肤（满滚动竖线错位的根修，2026-11-30）
+   Surely 给表头 15px 补偿带、表体视口容器 inline width:calc(100%+15px)，赌原生纵向滚动条
+   恰占 15px；Win11 fluent 滚动条实占 ~7.7px ⇒ 表体窗比表头窗宽 ~7px，满滚动时表头/表体
+   max scrollLeft 不等＝竖线整体剪切错位（同比环比/项目明细两表实测均 7px）。把该滚动条
+   钉成 15px（=Surely scrollBarSize 默认值），两边滚动窗口严格相等；该容器因 +15px 高度
+   技巧恒有纵向滚动条，行数多少不影响。皮肤取值沿用上方 12px 版；上方 .surely-table-body
+   规则选错元素（其 overflow hidden 无滚动条）历史保留不动。 */
+.dark-content-layout .surely-table-body-viewport-container::-webkit-scrollbar {
+    width: 15px;
+}
+
+.dark-content-layout .surely-table-body-viewport-container::-webkit-scrollbar-track {
+    background: rgba(14, 45, 60, 0.8) !important;
+    border-radius: 7px;
+}
+
+.dark-content-layout .surely-table-body-viewport-container::-webkit-scrollbar-thumb {
+    background: linear-gradient(135deg, #1B475D, #22536D) !important;
+    border-radius: 7px;
+    border: 1px solid #2485A6;
+}
+
+.dark-content-layout .surely-table-body-viewport-container::-webkit-scrollbar-thumb:hover {
+    background: linear-gradient(135deg, #22536D, #2A5F7A) !important;
+}
+
+/* 满滚动竖线错位的第二条独立机制：表头每列右缘 16px 列宽拖拽手柄（straddle 边缘、右伸 ~7px），
+   最后一列的手柄越出内容右界，只把表头 scrollWidth 撑大而表体没有 ⇒ 满滚动时表头 max
+   scrollLeft 比表体大 ~7px＝竖线剪切错位（无纵向滚动条的可调宽表格，如项目明细，实测
+   3847 vs 3840）。🔴 手柄是 absolute 且包含块=单元格本身，thead 层 overflow:hidden 剪不住
+   （thead 静态、不在其包含块链上）——必须在表头单元格上裁：每格剪掉自己手柄的出界半截，
+   列界内 9px 抓取区保留；只读表无手柄，规则空转无害。 */
+.dark-content-layout .surely-table-header-cell {
+    overflow: hidden;
+}
+
 /* 分页器组件的深色主题优化 */
 .dark-content-layout .ant-pagination .ant-pagination-total-text {
     color: #1FC6FF !important;
