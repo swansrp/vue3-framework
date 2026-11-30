@@ -642,9 +642,15 @@ onMounted(() => {
    U140-b（同日用户「logo 区和菜单区还是要加一个分割视觉」）：品牌块与菜单同底后
    两段融成一片，补底部 1px 分割线；U140-c（用户「线提到 12%~15%＋一道极淡渐变」）：
    线改 14% 不透明度，并在线上方做 ~8px 向上的渐变淡出（低透明度渐隐＝极淡）。
-   颜色取 --ln-text-strong 叠 opacity（深侧栏＝白纱线，浅侧栏＝深灰线），不再另开令牌。 */
+   颜色取 --ln-text-strong 叠 opacity（深侧栏＝白纱线，浅侧栏＝深灰线），不再另开令牌。
+   U140-d（用户「之前的 logo 区是有个光影的吧」）：补回旧品牌块的两道光影（U124 换透明底时
+   随 ::before/渐变一并摘除）——①顶部 4% 白柔光②135° 中部 6% 提亮带，均为白色叠层，
+   底仍是 --left-nav-bg，深浅侧栏主题自动适配（浅色底上白overlay自然不可见，同旧行为）。 */
 .top_title:not(.title-inline) {
-  background: var(--left-nav-bg);
+  background:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0) 50%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.06) 50%, rgba(255, 255, 255, 0) 100%),
+    var(--left-nav-bg);
 }
 
 .top_title:not(.title-inline)::before {
