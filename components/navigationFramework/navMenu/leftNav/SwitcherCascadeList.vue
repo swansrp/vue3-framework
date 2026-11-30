@@ -70,7 +70,7 @@ import { useNavigationStore } from '@/framework/store/navigation'
 // 递归自引用：script setup 下以文件名组件名直接使用（Vue SFC 内置支持）
 defineOptions({ name: 'SwitcherCascadeList' })
 
-const props = defineProps<{
+defineProps<{
   /** 本层条目（模块首层或任一目录的 children） */
   nodes: any[]
   /** 清单头标题（所属模块/目录名） */

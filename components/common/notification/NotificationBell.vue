@@ -90,7 +90,7 @@ export interface NotificationItemLike {
  * props：items＝收件箱首页；unreadCount＝徽标。宿主负责取数/探测/订阅/SSE。
  * emits：select(item)＝点行（宿主定夺跳转＋标已读）；markAllRead＝全部已读；refresh＝开面板拉列表。
  */
-const props = defineProps<{
+defineProps<{
   items: NotificationItemLike[]
   unreadCount: number
 }>()
