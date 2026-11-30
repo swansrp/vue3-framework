@@ -634,6 +634,49 @@ onMounted(() => {
   user-select: none;
 }
 
+/* U140（2026-11-30 用户「左上角 logo 区应该和菜单背景保持一致」）：
+   品牌块底色改吃左栏同一令牌 --left-nav-bg，与下方统一侧栏连成一条深色列；
+   文字改吃 --ln-*（主题感知：深色侧栏主题＝白系浅字，浅色侧栏主题＝深字），
+   分隔线换 --nav-line（深底上 --border-subtle 的浅灰线过亮扎眼）。
+   .title-inline（无左栏、品牌并入顶栏）保持透明底走原样式。
+   U140-b（同日用户「logo 区和菜单区还是要加一个分割视觉」）：品牌块与菜单同底后
+   两段融成一片，补底部 1px 分割线；U140-c（用户「线提到 12%~15%＋一道极淡渐变」）：
+   线改 14% 不透明度，并在线上方做 ~8px 向上的渐变淡出（低透明度渐隐＝极淡）。
+   颜色取 --ln-text-strong 叠 opacity（深侧栏＝白纱线，浅侧栏＝深灰线），不再另开令牌。 */
+.top_title:not(.title-inline) {
+  background: var(--left-nav-bg);
+}
+
+.top_title:not(.title-inline)::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 8px;
+  background: linear-gradient(to top, var(--ln-text-strong, #20242c), transparent 62%);
+  opacity: 0.14;
+  pointer-events: none;
+}
+
+.top_title:not(.title-inline) .top_title__name {
+  color: var(--ln-text-strong, #20242c);
+}
+
+.top_title:not(.title-inline) .top_title__sub {
+  color: var(--ln-text, #4d5361);
+}
+
+.top_title:not(.title-inline)::after {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    var(--nav-line, rgba(255, 255, 255, 0.08)) 30%,
+    var(--nav-line, rgba(255, 255, 255, 0.08)) 70%,
+    transparent 100%
+  );
+}
+
 /* U124：品牌区改演示壳瓦片样式（渐变瓦片＋名称＋环境副行），弃「白色方块」底 */
 .top_title__tile {
   display: flex;
