@@ -240,7 +240,6 @@ onMounted(() => {
   margin-left: -3px;
 
   .title {
-    margin-top: 12px;
     line-height: 35px;
     color: #fff;
     font-size: 35px;
