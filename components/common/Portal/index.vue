@@ -1210,7 +1210,7 @@ const updateTableWidthAndHeight = () => {
   }
 }
 const fitTableHeightToRoot = (): number | null => {
-  const rootEl = root.value
+  const rootEl = root.value as HTMLElement | null
   const card = rootEl?.querySelector('.portal-table') as HTMLElement | null
   const header = rootEl?.querySelector('.surely-table-header') as HTMLElement | null
   if (!rootEl || !card || !header || header.closest('.portal-table') !== card) return null
@@ -1220,10 +1220,10 @@ const fitTableHeightToRoot = (): number | null => {
   // 只以 root 底为界, 不用表卡自身底边(表卡高度随内容, 用它会导致每轮重测自我收缩)
   let visible = rootRect.bottom - cardRect.top - header.offsetHeight - 14
   // 表体下方还有合计行带与横向滚动条, 同样占表卡高度
-  card.querySelectorAll('.surely-table-summary-container, .surely-table-horizontal-scroll').forEach(el => {
+  card.querySelectorAll<HTMLElement>('.surely-table-summary-container, .surely-table-horizontal-scroll').forEach(el => {
     visible -= el.offsetHeight
   })
-  rootEl.querySelectorAll('.pagination').forEach(el => {
+  rootEl.querySelectorAll<HTMLElement>('.pagination').forEach(el => {
     const r = el.getBoundingClientRect()
     visible -= el.offsetHeight + (r.top >= cardRect.bottom ? 8 : 0)
   })
