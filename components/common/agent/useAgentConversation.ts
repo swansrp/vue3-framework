@@ -608,14 +608,17 @@ export const useAgentConversation = (
   }
 
   /**
-   * 暂停后恢复（guidance 注入下一轮上下文；running 时后端会拒）。
+   * 恢复／终态续跑（guidance 注入下一轮上下文；running 时后端会拒）。
+   * <p>{@code payload}（2026-12-02 模式 1）：终态续跑的业务参数补丁（如新的 instruction/fileId）——
+   * 后端 {@code resumeTerminal} 合并进会话 payload 快照，下一 run 的 prepare/RUN_START 即用新值；
+   * 普通暂停恢复忽略业务键（框架键 modelName 例外，控制键通道）。不传＝既有调用零变化。</p>
    * 成功后本地乐观置 RUNNING：轮询窗口内不再显示恢复语义，防二次 resume 覆盖单槽指导语。
    */
-  const resume = (guidance?: string) => {
+  const resume = (guidance?: string, payload?: Record<string, any>) => {
     const myGen = gen
     const id = sessionId.value
     if (!id) return Promise.reject(new Error('会话尚未开始'))
-    return apiSessionResume(id, guidance).then(resp => {
+    return apiSessionResume(id, guidance, payload).then(resp => {
       if (myGen === gen) {
         controlStatus.value = 'RUNNING'
         // 终态续跑（2026-11-19「没有结束的概念」）：上一轮收口时 SSE 已随 done 收口、
