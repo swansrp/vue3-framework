@@ -1099,7 +1099,7 @@ const props = withDefaults(defineProps<{
     pageSize: 10,
     autoWidth: false,
     autoHeight: false,
-    heightBias: 225,
+    heightBias: undefined,
     actionWidth: 150,
     indexWidth: 80,
     indexTitle: '',
@@ -1199,7 +1199,35 @@ const getTableHeight = () => {
 }
 const updateTableWidthAndHeight = () => {
   console.debug('updateTableWidthAndHeight')
-  updateTableSize(root, tableWidth, 10 + (config.treeMenuShow ? 230 : 0), tableHeight, props.heightBias)
+  updateTableSize(root, tableWidth, 10 + (config.treeMenuShow ? 230 : 0), tableHeight, props.heightBias ?? 225)
+  // 显式传 heightBias 的弹窗场景: 固定扣减盖不住「按钮行 + 双份 70px 预留 + 表头行数」的动态高度, 底部被裁。
+  // 改为按几何实测: 表卡顶边到 root 底边的可见区间减去表头/分页器, heightBias 仅作首帧兜底
+  if (props.heightBias != null) {
+    const fit = fitTableHeightToRoot()
+    if (fit != null) {
+      tableHeight.value = fit
+    }
+  }
+}
+const fitTableHeightToRoot = (): number | null => {
+  const rootEl = root.value
+  const card = rootEl?.querySelector('.portal-table') as HTMLElement | null
+  const header = rootEl?.querySelector('.surely-table-header') as HTMLElement | null
+  if (!rootEl || !card || !header || header.closest('.portal-table') !== card) return null
+  const rootRect = rootEl.getBoundingClientRect()
+  const cardRect = card.getBoundingClientRect()
+  // scroll.y 只管表体: 可用区间 = 表卡顶到 root 底, 再扣表头与分页器(无论嵌在表卡内还是排在表卡下方)。
+  // 只以 root 底为界, 不用表卡自身底边(表卡高度随内容, 用它会导致每轮重测自我收缩)
+  let visible = rootRect.bottom - cardRect.top - header.offsetHeight - 14
+  // 表体下方还有合计行带与横向滚动条, 同样占表卡高度
+  card.querySelectorAll('.surely-table-summary-container, .surely-table-horizontal-scroll').forEach(el => {
+    visible -= el.offsetHeight
+  })
+  rootEl.querySelectorAll('.pagination').forEach(el => {
+    const r = el.getBoundingClientRect()
+    visible -= el.offsetHeight + (r.top >= cardRect.bottom ? 8 : 0)
+  })
+  return visible > 0 ? visible : null
 }
 const _updateTableSize = _.debounce(updateTableWidthAndHeight, 200)
 const _statisticButton = ref(false)
@@ -2565,6 +2593,10 @@ const initData = (data: Array<any>) => {
     parsedDataSource.value.push(parsedData)
   }
   onSelectChange([])
+  // 弹窗场景数据渲染后表头/分页器才出现在 DOM 里, 补一次实测高度
+  if (props.heightBias != null) {
+    nextTick(() => _updateTableSize())
+  }
 }
 const queryDataAsync = async (condition: QueryType) => {
   const resolve = (res: any) => {
