@@ -2384,3 +2384,189 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+/* ==================== 工作台（AgentWorkbench，棒4：左历史栏＋单会话工作台） ==================== */
+
+.bidr-agent-workbench {
+  /* 海洋蓝令牌（与 .bidr-agent-pane 同拍）：左栏/chip/选择器在 pane 域外，单独挂同一色板 */
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.08);
+  --accent-subtle: rgba(37, 99, 235, 0.04);
+  --accent-tint: #e8f1fe;
+  --radius-card: 14px;
+  --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(37, 99, 235, 0.07);
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+/* ---- 左历史栏 ---- */
+
+.bidr-agent-workbench__side {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 10px;
+  width: 280px;
+  min-height: 0;
+}
+
+.bidr-agent-workbench__history {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 0;
+  padding: 2px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.bidr-agent-workbench__history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  text-align: left;
+  background: var(--bg-elevated, #fff);
+  border: 1px solid var(--border-subtle, #f0f0f0);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+@media (hover: hover) {
+  .bidr-agent-workbench__history-item:hover {
+    background: var(--accent-subtle, rgba(37, 99, 235, 0.04));
+    border-color: var(--accent-mid, rgba(37, 99, 235, 0.35));
+  }
+}
+
+.bidr-agent-workbench__history-item:active {
+  transform: scale(0.99);
+}
+
+/* 打开中＝soft 底＋族色边（与面板选中语义同拍） */
+.bidr-agent-workbench__history-item.is-active {
+  background: var(--accent-tint, #e8f1fe);
+  border-color: var(--accent, #2563eb);
+}
+
+.bidr-agent-workbench__history-title {
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--text-primary, #262626);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bidr-agent-workbench__history-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--text-tertiary, #bfbfbf);
+  font-variant-numeric: tabular-nums;
+}
+
+.bidr-agent-workbench__history-empty,
+.bidr-agent-workbench__history-tip {
+  padding: 24px 8px;
+  font-size: 12px;
+  color: var(--text-tertiary, #bfbfbf);
+  text-align: center;
+}
+
+/* ---- 主区 ---- */
+
+.bidr-agent-workbench__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.bidr-agent-workbench__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 28px;
+}
+
+.bidr-agent-workbench__head-spacer {
+  flex: 1;
+}
+
+/* scope chip：作用域定格提示（tint 底＋族色字，小圆角胶囊） */
+.bidr-agent-workbench__scope-chip {
+  max-width: 420px;
+  padding: 3px 12px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--accent-strong, #1d4ed8);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--accent-tint, #e8f1fe);
+  border: 1px solid var(--accent-mid, rgba(37, 99, 235, 0.2));
+  border-radius: 999px;
+}
+
+.bidr-agent-workbench__model {
+  width: 180px;
+}
+
+.bidr-agent-workbench__pane {
+  flex: 1;
+  min-height: 0;
+}
+
+/* 地面态：发起前空区＋Composer（居中窄栏，提示文案通用） */
+.bidr-agent-workbench__ground {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+  justify-content: center;
+  min-height: 0;
+  padding: 24px 16px;
+}
+
+.bidr-agent-workbench__ground-hint {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+}
+
+.bidr-agent-workbench__ground-icon {
+  font-size: 34px;
+  color: var(--accent-light, #60a5fa);
+}
+
+.bidr-agent-workbench__ground-hint p {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary, #262626);
+}
+
+.bidr-agent-workbench__ground-hint span {
+  max-width: 460px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-tertiary, #bfbfbf);
+}
+
+/* Composer 自带 margin: 8px 12px（面板内嵌口径），工作台地面态改满宽平铺 */
+.bidr-agent-workbench__composer {
+  width: 100%;
+  margin: 0;
+}

@@ -28,6 +28,23 @@ export const getAgentModelName = async (): Promise<string> => {
   return typeof p === 'string' ? p : (p?.model ?? '')
 }
 
+/**
+ * 当前生效模型＋候选清单（棒3 契约）：payload={model, models?}。
+ * models 未配（老后端/出厂留空）不带该键＝模型选择器不渲染（只读小字模式）。
+ * 老后端 payload 直接是字符串（getAgentModelName 旧口径），此处兼容取 model=''。
+ */
+export const getAgentModelInfo = async (): Promise<{ model: string; models?: string[] }> => {
+  const resp: any = await get(buildGetApiByType('/model', agentApiType), {}, {}, false, false, false)
+  const p = resp?.payload ?? {}
+  const models = Array.isArray(p?.models)
+    ? p.models.filter((m: any) => typeof m === 'string' && m.trim())
+    : undefined
+  return {
+    model: typeof p === 'string' ? p : (p?.model ?? ''),
+    models: models && models.length ? models : undefined
+  }
+}
+
 // 统一注册中心清单（三类归一：flow/autonomous/dynamic，agentCode/displayName/kind/skillCode；
 // 历史/评价按 agentCode 归组的展示名数据源）
 export const getAgentRegistry = () =>

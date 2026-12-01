@@ -9,6 +9,7 @@
 | 你的场景 | 用什么 |
 |---|---|
 | 页面里挂**一个** agent 会话的工作台（发起→执行→结论→续跑） | **`<AgentPane>`**（本目录，开箱即用） |
+| 页面级「左历史栏＋单会话工作台」开箱形态（历史按 agent 过滤、能力位驱动） | **`<AgentWorkbench agent-key="…">`**（本目录，useAgentWorkbench 引擎，§1.5） |
 | 页面里要跑**多轮独立会话**串成对话线（每轮换素材/技能/稿、历史分页、按轮修订回放） | 自建对话线壳（参照 `InkHubChat.vue`），**每轮复用本目录的展示零件**（§3） |
 | 只要某个局部零件（过程组/结论卡/澄清卡/口径卡…） | 直接 import 对应组件（§3），全部可独立使用 |
 
@@ -54,6 +55,26 @@
 - 计划胶囊 dock（`plan` 非空时底部居中，向上展开）
 - 附件（能力位/上传端口驱动）、产物卡（点击自动**续签**预签名地址，过期不 403）、
   启动空窗卡、终态续写（FINISHED 就地继续＋附件）
+
+## 1.5 `<AgentWorkbench>` — 页面级开箱工作台（左历史栏＋单会话，棒4）
+
+历史栏（按 agentKey 过滤：新对话＋打开旧问答，旧会话探活可续跑）＋主区（地面态 Composer 发起 ↔
+会话态 AgentPane）一键切换，宿主零编排（引擎＝本目录 `useAgentWorkbench`）：
+
+```vue
+<AgentWorkbench agent-key="…" :tool-labels="labels" :scope="{ label, payload }" :history-page-size="50" @finished="…">
+  <template #scope>…</template>  <!-- 头右侧宿主自绘选择面板缝（不用可省） -->
+</AgentWorkbench>
+```
+
+- props：`agent-key`（必填）；`tool-labels`（透传 AgentPane）；`scope`（label＝头部 chip，
+  payload＝随发起 payload 透传 agent，**发起时定格**——会话中变化弹确认引导新开）；
+  `history-page-size`（缺省 50）。缝：`#scope` 槽、`@finished(kind)` 终态上抛。
+- 模型选择器口径（棒3 契约 `GET /web/api/agent/model` → `{model, models?}`）：**models 未配不渲染**
+  （保持 Composer 右下小字）；地面态记选、随发起 payload `modelName` 走；会话态非 RUNNING 经
+  `sessionResume` 携 `{modelName}`（sticky）；RUNNING 期只记选＋提示「本轮结束后生效」。
+- 附件走框架暂存链（能力位 `files.upload` 驱动；PAUSED 素材会话＋预解析；旧后端自动降级）；
+  刷新后在途会话自动找回（只认 RUNNING）；离页自动清理未起跑素材会话。
 
 ## 2. 跨会话对话线 — 参照 InkHubChat 自建壳
 

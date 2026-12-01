@@ -14,6 +14,7 @@ export { default as AgentConclusionCard } from './AgentConclusionCard.vue'
 export { default as AgentConfirmCard } from './AgentConfirmCard.vue'
 export { default as AgentPane } from './AgentPane.vue'
 export { default as AgentProcessGroup } from './AgentProcessGroup.vue'
+export { default as AgentWorkbench } from './AgentWorkbench.vue'
 export { default as AskDecisionCard } from './AskDecisionCard.vue'
 export { default as PlanCapsule } from './PlanCapsule.vue'
 export { default as AttachmentTray } from './composer/AttachmentTray.vue'
@@ -27,6 +28,7 @@ export {
   unescapeText
 } from './markdown'
 export { useAgentConversation } from './useAgentConversation'
+export { useAgentWorkbench } from './useAgentWorkbench'
 export { useStickScroll } from './useStickScroll'
 export { buildAgentViewItems, fileRefFromEventPayload, payloadText, statusEventText, toolDigest } from './events'
 export { THINK_ARCHIVE_PREFIX, isNoiseLogLine, isThinkArchiveLine } from './processLines'
@@ -54,3 +56,4 @@ export type {
   FileRef
 } from './types'
 export type { UseAgentConversationOptions } from './useAgentConversation'
+export type { ConversationItem, UseAgentWorkbenchOptions } from './useAgentWorkbench'
