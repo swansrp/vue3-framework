@@ -1016,6 +1016,9 @@ const props = withDefaults(defineProps<{
     pageSize?: number
     autoWidth?: boolean,
     autoHeight?: boolean,
+    /** 表格高度扣减偏置（root.offsetHeight − bias = 表格高）：默认 225 为整页头部/分页预留；
+        表格被嵌进弹窗/抽屉等无头部场景时传小值（如 40=按钮行），否则表格被压矮 */
+    heightBias?: number,
     actionWidth?: number | string,
     indexWidth?: number,
     indexTitle?: string,
@@ -1096,6 +1099,7 @@ const props = withDefaults(defineProps<{
     pageSize: 10,
     autoWidth: false,
     autoHeight: false,
+    heightBias: 225,
     actionWidth: 150,
     indexWidth: 80,
     indexTitle: '',
@@ -1195,7 +1199,7 @@ const getTableHeight = () => {
 }
 const updateTableWidthAndHeight = () => {
   console.debug('updateTableWidthAndHeight')
-  updateTableSize(root, tableWidth, 10 + (config.treeMenuShow ? 230 : 0), tableHeight, 225)
+  updateTableSize(root, tableWidth, 10 + (config.treeMenuShow ? 230 : 0), tableHeight, props.heightBias)
 }
 const _updateTableSize = _.debounce(updateTableWidthAndHeight, 200)
 const _statisticButton = ref(false)
@@ -3127,6 +3131,15 @@ onMounted(() => {
   window.addEventListener('resize', _updateTableSize)
   bus.on(PORTAL_RESIZE, _updateTableSize)
   init().then(data => initData(data))
+  // 表格高度取 root.offsetHeight−bias，挂载瞬间若宿主尚在过渡动画（弹窗 zoom）中会量到垃圾值
+  // 且再无 resize 事件校正。观察父容器（高度由 CSS 确定、不随表格内容变化，不构成测量反馈环），
+  // 过渡结束/宿主尺寸变化后自动重测。
+  let parentRo: ResizeObserver | null = null
+  if (root.value?.parentElement && typeof ResizeObserver !== 'undefined') {
+    parentRo = new ResizeObserver(() => _updateTableSize())
+    parentRo.observe(root.value.parentElement)
+    onUnmounted(() => parentRo?.disconnect())
+  }
 })
 watch(() => props.tableId, value => {
   config.tableId = value
