@@ -1666,7 +1666,10 @@ async function main() {
         for (const match of exportMatches) {
           const typeName = match[1];
           if (typeFileMap.has(typeName)) {
-            duplicateTypeNames.add(typeName);
+            // 同名声明可能只是同一文件里的重复（interface 合并）；只有跨文件才算桶冲突
+            if (typeFileMap.get(typeName) !== controllerName + 'Types') {
+              duplicateTypeNames.add(typeName);
+            }
           } else {
             console.log(`  \u2705 生成类型: ${typeName} (在 ${controllerName}Types 中)`);
             typeFileMap.set(typeName, controllerName + 'Types');
