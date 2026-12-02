@@ -425,6 +425,11 @@ function parseSchemaToInterface(schemaName, schema, allSchemas, processedSchemas
   }
   
   // 普通接口处理
+  // 空 schema（无 properties）不能生成空 interface：eslint no-empty-interface 会报错，
+  // 语义上它等价于任意 JSON 对象（如 JsonNode）→ 用索引签名类型。
+  if (!schema.properties || Object.keys(schema.properties).length === 0) {
+    return `export type ${cleanedSchemaName} = Record<string, any>\n\n`;
+  }
   let interfaceCode = `export interface ${cleanedSchemaName} {\n`;
   
   if (schema.properties) {
