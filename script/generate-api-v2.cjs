@@ -1211,13 +1211,21 @@ function generateControllerFile(controllerName, controllerData, envConfig, typeS
   
   // 检查是否有上传接口
   const hasUploadApi = controllerData.hasUploadApi || false;
+  // 上传 helper 的别名必须避开本控制器所有 API 名：swagger 里可能真有一个操作叫 uploadFile。
+  let uploadAlias = 'uploadFile';
+  if (hasUploadApi && controllerData.usedNames) {
+    let aliasIndex = 2;
+    while (controllerData.usedNames.has(uploadAlias)) {
+      uploadAlias = `uploadFile${aliasIndex++}`;
+    }
+  }
   
   // 导入语句
   content += `import { buildGetApiByType, buildPostApiByType } from '@/framework/apis'\n`;
   if (hasUploadApi) {
     // 上传 helper 用别名：本文件可能导出名为 upload 的 API，直接 import { upload } 会被
     // `export const upload` 遮蔽成自递归（2026-12-02 InkHub 实证）。
-    content += `import { request, upload as uploadFile } from '@/framework/network/request'\n`;
+    content += `import { request, upload as ${uploadAlias} } from '@/framework/network/request'\n`;
   } else {
     // 否则只导入 request
     content += `import { request } from '@/framework/network/request'\n`;
@@ -1240,11 +1248,15 @@ function generateControllerFile(controllerName, controllerData, envConfig, typeS
   
   // API函数（兜底去重：swagger 的 /x 与 /x/** 可能生成同名函数，重名会让 TS2451）
   const seenFnNames = new Map();
-  const dedupedFunctions = controllerData.functions.map(code => code.replace(/export const (\w+)/g, (match, name) => {
+  let dedupedFunctions = controllerData.functions.map(code => code.replace(/export const (\w+)/g, (match, name) => {
     const count = (seenFnNames.get(name) || 0) + 1;
     seenFnNames.set(name, count);
     return count === 1 ? match : `export const ${name}${count}`;
   }));
+  // 上传 helper 的调用改到最终别名（避免与本控制器同名 API 二次遮蔽）
+  if (hasUploadApi && uploadAlias !== 'uploadFile') {
+    dedupedFunctions = dedupedFunctions.map(code => code.replace(/\buploadFile\s*\(/g, `${uploadAlias}(`));
+  }
   content += dedupedFunctions.join('');
   
   return content;
