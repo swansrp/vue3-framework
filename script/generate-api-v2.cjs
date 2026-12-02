@@ -167,19 +167,17 @@ function cleanFunctionName(operationId, method, path, usedNames = new Set()) {
 
 // 清理URL路径，移除项目前缀
 function cleanApiPath(path, projectName) {
-  // 移除 /项目名/web 前缀
-  const prefix = `/${projectName}/web`;
-  if (path.startsWith(prefix)) {
-    return path.substring(prefix.length);
+  // 去掉可能重复的项目前缀与 /web servlet 前缀（2026-12-02 pre 实证：
+  // swagger 里出现 /inkhub/inkhub/web/api/...，旧逻辑只消一层，产出会被 baseDomain 再拼一次）。
+  let clean = path;
+  const projectPrefix = `/${projectName}`;
+  while (clean.startsWith(projectPrefix)) {
+    clean = clean.slice(projectPrefix.length);
   }
-  
-  // 移除 /项目名 前缀
-  const simplePrefix = `/${projectName}`;
-  if (path.startsWith(simplePrefix)) {
-    return path.substring(simplePrefix.length);
+  if (clean.startsWith('/web/')) {
+    clean = clean.slice('/web'.length);
   }
-  
-  return path;
+  return clean || '/';
 }
 
 // 从 Swagger JSON 的 tags 定义中获取 description
