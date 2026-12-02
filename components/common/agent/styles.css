@@ -212,6 +212,19 @@
   font-weight: 600;
 }
 
+/* 未接线（宿主没装这条腿）＝整行降噪：破折号＋灰字，既不冒充「可用」也不冒充「故障」 */
+.bidr-agent-health__item.is-off .bidr-agent-health__mark {
+  color: var(--text-secondary, #999);
+}
+
+.bidr-agent-health__item.is-off .bidr-agent-health__label {
+  color: var(--text-secondary, #999);
+}
+
+.bidr-agent-health__item.is-off .bidr-agent-health__note {
+  color: var(--text-tertiary, #bfbfbf);
+}
+
 .bidr-agent-health__label {
   color: var(--text-primary, #333);
 }
@@ -250,6 +263,19 @@
   line-height: 22px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+/* 出处链接（业务编排约定的 [《文件名》](#doc-<id>) 锚点）：染族色＋虚线下划线，点开原文预览。
+   结论卡正文同样生效（两者共用 .bidr-agent-pane 域） */
+.bidr-agent-pane a[href^="#doc-"] {
+  color: var(--accent, #2563eb);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--accent-mid, rgba(37, 99, 235, 0.4));
+  cursor: pointer;
+}
+
+.bidr-agent-pane a[href^="#doc-"]:hover {
+  border-bottom-style: solid;
 }
 
 /* 消息时间戳（模型正文下方，弱化小字） */
@@ -1162,6 +1188,83 @@
   word-break: break-word;
 }
 
+/* 悬停操作条（2026-12-02 用户口径：评价/复制/回复时间；悬停才显、移开 5 秒收起） */
+.bidr-agent-conclusion__foot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border-subtle, #f0f0f0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s ease;
+}
+
+.bidr-agent-conclusion__foot.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 触屏没有 hover：常显可点（不能靠悬停） */
+@media (hover: none) {
+  .bidr-agent-conclusion__foot {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* 操作钮：无边框图标钮（旧方钮「太丑」已退役），灰起、悬停染族色 */
+.bidr-agent-conclusion__act {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--text-tertiary, #bfbfbf);
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  transition: color 0.15s, background 0.15s;
+}
+
+.bidr-agent-conclusion__act.is-copy {
+  font-size: 12px;
+}
+
+.bidr-agent-conclusion__act.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (hover: hover) {
+  .bidr-agent-conclusion__act:hover {
+    color: var(--accent, #2563eb);
+    background: var(--accent-subtle, rgba(37, 99, 235, 0.06));
+  }
+}
+
+/* 选中＝族色：like 走 accent、dislike 走 error（语义族色） */
+.bidr-agent-conclusion__act.is-active {
+  color: var(--accent, #2563eb);
+}
+
+.bidr-agent-conclusion__act.is-dislike.is-active {
+  color: var(--error, #ff4d4f);
+}
+
+.bidr-agent-conclusion__foot-spacer {
+  flex: 1;
+}
+
+.bidr-agent-conclusion__time {
+  font-size: 11px;
+  color: var(--text-tertiary, #bfbfbf);
+  font-variant-numeric: tabular-nums;
+}
+
 /* ==================== 决策/澄清卡单源（AskDecisionCard，S10 规格稿 §05） ==================== */
 
 /* 卡体＝内容件（定位/外框由消费方容器承担：AgentPane 用 .bidr-agent-question 贴底形态、
@@ -1433,9 +1536,25 @@
   overflow: hidden;
   font-size: 12px;
   line-height: 20px;
-  color: var(--text-tertiary, #bfbfbf);
+  color: var(--text-secondary, rgba(0, 0, 0, 0.45));
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* 可切换态：这段文字本身就是切换入口（点击出候选列表），悬停染族色提示可点 */
+.bidr-agent-composer__model.is-switchable {
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.bidr-agent-composer__model.is-switchable:hover {
+  color: var(--accent, #2563eb);
+}
+
+.bidr-agent-composer__model-caret {
+  margin-left: 2px;
+  font-size: 10px;
+  vertical-align: 1px;
 }
 
 /* 发送：蓝色圆角方块＋上箭头（2026-11-18 用户改蓝色）；按压轻微缩放（与宿主页 composer 同款）。
@@ -1805,6 +1924,14 @@
 .bidr-agent-pane.is-workbench .bidr-agent-pane__body {
   gap: 14px;
   padding: 20px 32px;
+}
+
+/* 输入条与正文同列（860px 居中）：宽屏下不顶满两侧，与上方消息列对齐（2026-12 用户口径） */
+.bidr-agent-pane.is-workbench > .bidr-agent-composer {
+  width: 100%;
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 /* 用户发言气泡右缘对齐 860px 内容列右缘（不再甩到屏幕最右，与模型正文同列对齐）：
@@ -2385,10 +2512,10 @@
   white-space: nowrap;
 }
 
-/* ==================== 工作台（AgentWorkbench，棒4：左历史栏＋单会话工作台） ==================== */
+/* ==================== 工作台（AgentWorkbench，棒4：单会话工作台＋右历史栏） ==================== */
 
 .bidr-agent-workbench {
-  /* 海洋蓝令牌（与 .bidr-agent-pane 同拍）：左栏/chip/选择器在 pane 域外，单独挂同一色板 */
+  /* 海洋蓝令牌（与 .bidr-agent-pane 同拍）：右栏/chip/选择器在 pane 域外，单独挂同一色板 */
   --accent: #2563eb;
   --accent-strong: #1d4ed8;
   --accent-soft: rgba(37, 99, 235, 0.08);
@@ -2404,15 +2531,18 @@
   min-height: 0;
 }
 
-/* ---- 左历史栏 ---- */
+/* ---- 右历史栏（右上角：新对话＋历史问答；左缘 1px 分隔线与主区明确切开） ---- */
 
 .bidr-agent-workbench__side {
+  box-sizing: border-box;
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
   gap: 10px;
-  width: 280px;
+  width: 220px;
   min-height: 0;
+  padding-left: 16px;
+  border-left: 1px solid var(--accent-mid, rgba(26, 99, 168, 0.15));
 }
 
 .bidr-agent-workbench__history {
@@ -2439,6 +2569,53 @@
   border-radius: 10px;
   cursor: pointer;
   transition: border-color 0.15s, background 0.15s;
+}
+
+/* 行容器：条目＋右上角删除钮（删钮绝对定位，不嵌在条目 button 里） */
+.bidr-agent-workbench__history-row {
+  position: relative;
+}
+
+.bidr-agent-workbench__history-row .bidr-agent-workbench__history-item {
+  /* 给右上角删除钮让位，标题省略号不压到按钮下面 */
+  padding-right: 30px;
+}
+
+.bidr-agent-workbench__history-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  font-size: 12px;
+  color: var(--text-tertiary, #bfbfbf);
+  background: var(--bg-elevated, #fff);
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+/* 悬停/键盘聚焦才显形；触屏（无 hover）常显 */
+.bidr-agent-workbench__history-row:hover .bidr-agent-workbench__history-del,
+.bidr-agent-workbench__history-del:focus-visible {
+  opacity: 1;
+}
+
+.bidr-agent-workbench__history-del:hover {
+  color: var(--danger, #ff4d4f);
+  background: var(--danger-soft, rgba(255, 77, 79, 0.1));
+}
+
+@media (hover: none) {
+  .bidr-agent-workbench__history-del {
+    opacity: 1;
+  }
 }
 
 @media (hover: hover) {
@@ -2518,10 +2695,6 @@
   border-radius: 999px;
 }
 
-.bidr-agent-workbench__model {
-  width: 180px;
-}
-
 .bidr-agent-workbench__pane {
   flex: 1;
   min-height: 0;
@@ -2535,7 +2708,8 @@
   gap: 18px;
   justify-content: center;
   min-height: 0;
-  padding: 24px 16px;
+  /* 视觉重心下移一档（2026-12 用户口径「再往下挪一挪」）：顶部多留白，居中后整体下沉约 10vh */
+  padding: calc(24px + 20vh) 16px 24px;
 }
 
 .bidr-agent-workbench__ground-hint {
@@ -2565,8 +2739,10 @@
   color: var(--text-tertiary, #bfbfbf);
 }
 
-/* Composer 自带 margin: 8px 12px（面板内嵌口径），工作台地面态改满宽平铺 */
+/* Composer 自带 margin: 8px 12px（面板内嵌口径），工作台地面态改满宽平铺；
+   宽屏与工作台 860px 内容列同宽居中（2026-12 用户口径：输入框不要顶满两侧） */
 .bidr-agent-workbench__composer {
   width: 100%;
-  margin: 0;
+  max-width: 860px;
+  margin: 0 auto;
 }

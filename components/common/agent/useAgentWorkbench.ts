@@ -1,5 +1,5 @@
 /**
- * useAgentWorkbench —— 页面级「左历史栏＋单会话工作台」引擎（棒4，framework 通用件）
+ * useAgentWorkbench —— 页面级「单会话工作台＋右历史栏」引擎（棒4，framework 通用件）
  *
  * useCoreSession（epc 监理日志业务侧）的 options 泛化版：去掉全部业务键
  * （日期/天气/底稿/修订/合并/回放查找），只保留框架机制——
@@ -24,7 +24,7 @@ import { computed, ref } from 'vue'
 import { AGENT_CAPABILITY, type AttachmentItem } from './types'
 
 import {
-  getAgentModelInfo,
+  deleteConversation,
   getConversation,
   listAgents,
   listConversations,
@@ -40,6 +40,7 @@ import {
   sessionUpload,
   type AgentFileParseView
 } from '@/framework/apis/agent'
+import { useAgentModel } from './useAgentModel'
 
 /** 历史问答条目（list 视图字段映射；详情 ext.sessionId 才是会话句柄，本列表不携带） */
 export interface ConversationItem {
@@ -124,12 +125,11 @@ export function useAgentWorkbench(options: UseAgentWorkbenchOptions) {
   const health = ref<Record<string, string> | null>(null)
   /** 附件能力位（files.upload 在场才允许暂存素材；缺席时后端上传端点会拒） */
   const canUpload = computed(() => capabilities.value.includes(AGENT_CAPABILITY.FILES_UPLOAD))
-  /** 模型信息（棒3 契约）：models 未配（老后端/出厂留空）＝选择器不渲染 */
-  const modelInfo = ref<{ model: string; models?: string[] }>({ model: '' })
-  /** 用户选定模型（地面态记选随发起走；会话态切换见 selectModel） */
-  const selectedModel = ref<string | undefined>(undefined)
-  /** 生效模型名（AgentPane 小字/选择器 placeholder 数据源） */
-  const effectiveModel = computed(() => selectedModel.value || modelInfo.value.model || '')
+
+  // ==================== 模型切换（单源已抽至 ./useAgentModel，页面级通用） ====================
+
+  const model = useAgentModel({ sessionId: () => sessionId.value })
+  const { modelInfo, selectedModel, effectiveModel, modelNames, loadModelInfo, selectModel, applyToPayload } = model
 
   /** 拉取本 agent 能力位：失败静默为空列表＝附件入口完全不渲染且页面不报错 */
   const loadCapabilities = async () => {
@@ -145,18 +145,7 @@ export function useAgentWorkbench(options: UseAgentWorkbenchOptions) {
     }
   }
 
-  /** 模型信息（getAgentModelInfo）：端点未上线/无权限时静默空（选择器不渲染，不弹错） */
-  const loadModelInfo = async () => {
-    try {
-      const info = await getAgentModelInfo()
-      modelInfo.value = {
-        model: (info?.model || '').trim(),
-        models: Array.isArray(info?.models) ? info.models : undefined
-      }
-    } catch {
-      modelInfo.value = { model: '' }
-    }
-  }
+  /** 模型信息 / 切换实现单源在 ./useAgentModel（本文件只做装配与转发） */
 
   // ==================== 素材入队 / 上传 / 解析 ====================
 
@@ -445,11 +434,10 @@ export function useAgentWorkbench(options: UseAgentWorkbenchOptions) {
     try {
       const instruction = typedInstruction || undefined
       initialInstruction.value = instruction || ''
-      const payload: Record<string, any> = {
+      const payload: Record<string, any> = applyToPayload({
         ...(currentScope()?.payload || {}),
-        ...(selectedModel.value ? { modelName: selectedModel.value } : {}),
         instruction
-      }
+      })
       const hasFiles = files.value.length > 0
 
       if (hasFiles && !stagingFallback.value) {
@@ -555,8 +543,19 @@ export function useAgentWorkbench(options: UseAgentWorkbenchOptions) {
   }
 
   /** 会话终态（AgentPane @finished 转入）：刷新历史＋通知宿主 */
+  /**
+   * 标题摘要异步落库（2026-12-02）：首轮收口后后端才起摘要，落库晚于收口那次刷新——
+   * 延迟补刷两次把短标题带回列表（摘要失败/未启用只是同名不变，无副作用）。
+   */
+  const titleRefreshTimers: ReturnType<typeof setTimeout>[] = []
+  const scheduleTitleRefresh = () => {
+    titleRefreshTimers.push(setTimeout(() => void loadHistory(), 2500))
+    titleRefreshTimers.push(setTimeout(() => void loadHistory(), 6000))
+  }
+
   const onFinished = (kind: 'finish' | 'error' | 'stopped') => {
     void loadHistory()
+    scheduleTitleRefresh()
     options.onTerminal?.(kind)
   }
 
@@ -625,6 +624,20 @@ export function useAgentWorkbench(options: UseAgentWorkbenchOptions) {
     }
   }
 
+  /**
+   * 删除历史问答（仅本人；后端幂等）。成功即从本地列表摘除——
+   * 打开中的那条由宿主收口（组件层负责清 active 并回地面态），这里只管数据。
+   * 失败上抛，由宿主给提示（API 封装关掉了自动报错）。
+   */
+  const removeConversation = async (conversationId: string) => {
+    try {
+      await deleteConversation(conversationId)
+    } catch (e: any) {
+      throw new Error(e?.message || '删除失败，请稍后重试')
+    }
+    history.value = history.value.filter(item => item.conversationId !== conversationId)
+  }
+
   /** 打开历史问答：详情取 assistant 消息 ext.sessionId → sessionStatus 探活——
    *  活：挂 AgentPane（非只读，可续跑）；过期：仅提示（历史记录仍在库里） */
   const openConversation = async (conversationId: string) => {
@@ -662,40 +675,15 @@ export function useAgentWorkbench(options: UseAgentWorkbenchOptions) {
     }
   }
 
-  /**
-   * 选定模型（选择器 @change）：
-   * - 地面态（无 sessionId）→ 仅记选，发起时随 payload 走；
-   * - 会话态且非 RUNNING（PAUSED/FINISHED/FAILED/STOPPED）→ sessionResume 携
-   *   { modelName }（棒3：resume 普通恢复对该键放行＝sticky，重启下一轮生效）；
-   * - 会话态 RUNNING → 仅记选＋提示（RUNNING 期不发 resume，防引擎控制键被误消费）。
-   */
-  const selectModel = async (name: string) => {
-    const target = (name || '').trim()
-    if (!target) return
-    const sid = sessionId.value
-    if (!sid) {
-      selectedModel.value = target
-      return
-    }
-    try {
-      const resp: any = await sessionStatus(sid)
-      const status = resp?.payload?.status || ''
-      if (status === 'RUNNING') {
-        selectedModel.value = target
-        antMessage.info('本轮结束后生效')
-        return
-      }
-      await sessionResume(sid, undefined, { modelName: target })
-      selectedModel.value = target
-    } catch (e: any) {
-      antMessage.error(e?.message || '模型切换失败')
-    }
-  }
+  /** 选定模型转发：行为（地面态记选/会话态 RUNNING 仅记选/非 RUNNING 走 resume 携 modelName）
+   *  全部在 ./useAgentModel，本文件不再复刻一份。 */
 
   /** 离页清理：停解析轮询；素材会话未起跑就停掉（不留 10 分钟悬空会话）。
    *  发起中（starting）不停——resume 可能已完成，误停会把刚开始跑的会话杀掉 */
   const dispose = () => {
     stopParsePolling()
+    titleRefreshTimers.forEach(timer => clearTimeout(timer))
+    titleRefreshTimers.length = 0
     const sid = stageSessionId.value
     stageSessionId.value = null
     if (sid && !starting.value) {
@@ -728,6 +716,7 @@ export function useAgentWorkbench(options: UseAgentWorkbenchOptions) {
     modelInfo,
     selectedModel,
     effectiveModel,
+    modelNames,
     history,
     historyLoading,
     // 动作
@@ -743,6 +732,7 @@ export function useAgentWorkbench(options: UseAgentWorkbenchOptions) {
     restoreActive,
     loadHistory,
     openConversation,
+    removeConversation,
     selectModel,
     dispose
   }

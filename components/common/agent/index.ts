@@ -29,6 +29,7 @@ export {
   unescapeText
 } from './markdown'
 export { useAgentConversation } from './useAgentConversation'
+export { useAgentModel } from './useAgentModel'
 export { useAgentWorkbench } from './useAgentWorkbench'
 export { useStickScroll } from './useStickScroll'
 export { buildAgentViewItems, fileRefFromEventPayload, payloadText, statusEventText, toolDigest } from './events'

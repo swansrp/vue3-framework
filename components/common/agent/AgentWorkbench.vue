@@ -1,6 +1,77 @@
 <template>
   <div class="bidr-agent-workbench">
-    <!-- 左历史栏：新对话＋按 agent 过滤的历史问答（list 视图字段） -->
+    <!-- 主区：头部（scope chip＋宿主 #scope 槽）＋地面态/会话态切换。
+         头部只在真有内容时渲染：空行会把会话面板整体顶下一行（2026-12 用户口径「往上提」） -->
+    <div class="bidr-agent-workbench__main">
+      <div
+        v-if="scopeLabel || $slots.scope"
+        class="bidr-agent-workbench__head"
+      >
+        <span
+          v-if="scopeLabel"
+          class="bidr-agent-workbench__scope-chip"
+          :title="scopeLabel"
+        >{{ scopeLabel }}</span>
+        <span class="bidr-agent-workbench__head-spacer"></span>
+        <!-- 宿主自绘选择面板透传缝（本期不用，槽先留） -->
+        <slot name="scope"></slot>
+      </div>
+
+      <!-- 会话态：单会话工作台（引擎/渲染/控制全在 AgentPane；可续跑） -->
+      <AgentPane
+        v-if="wb.sessionId"
+        class="bidr-agent-workbench__pane"
+        variant="workbench"
+        :session-id="wb.sessionId"
+        :capabilities="wb.capabilities"
+        :health="wb.health"
+        :model="wb.effectiveModel"
+        :model-options="modelNames"
+        :tool-labels="toolLabels"
+        :initial-instruction="wb.initialInstruction"
+        :show-restart="showRestart"
+        @finished="onPaneFinished"
+        @restart="wb.restart"
+        @model-change="onSelectModel"
+        @doc-open="onDocOpen"
+      />
+
+      <!-- 地面态：输入发起（模型切换入口＝Composer 里的模型名，点文字出候选列表） -->
+      <div
+        v-else
+        class="bidr-agent-workbench__ground"
+      >
+        <div class="bidr-agent-workbench__ground-hint">
+          <RobotOutlined class="bidr-agent-workbench__ground-icon" />
+          <p>输入内容发起会话</p>
+          <span>可拖入附件补充素材；发起后这里展示执行过程，结束后可继续追问</span>
+        </div>
+        <Composer
+          v-model:text="wb.input"
+          class="bidr-agent-workbench__composer"
+          status=""
+          :waiting-question="false"
+          :disabled="false"
+          :items="wb.files"
+          :sending="wb.starting"
+          :uploading="wb.processing"
+          sendable
+          :send-disabled="wb.sendBlocked"
+          :capabilities="wb.capabilities"
+          :health="wb.health"
+          :model="wb.effectiveModel"
+          :model-options="modelNames"
+          show-health
+          @send="wb.start"
+          @files="wb.addFiles"
+          @remove="wb.removeFile"
+          @retry="wb.retryFile"
+          @model-change="onSelectModel"
+        />
+      </div>
+    </div>
+
+    <!-- 右历史栏（右上角）：新对话＋历史问答（按 agent 过滤的 list 视图字段） -->
     <aside class="bidr-agent-workbench__side">
       <div class="bidr-agent-workbench__side-head">
         <a-button
@@ -15,127 +86,62 @@
         <div
           v-if="wb.historyLoading"
           class="bidr-agent-workbench__history-tip"
-        >加载中…</div>
+        >
+          加载中…
+        </div>
         <template v-else-if="wb.history.length > 0">
-          <button
+          <div
             v-for="item in wb.history"
             :key="item.conversationId"
-            type="button"
-            class="bidr-agent-workbench__history-item"
-            :class="{ 'is-active': item.conversationId === activeConversationId }"
-            @click="onOpenConversation(item)"
+            class="bidr-agent-workbench__history-row"
           >
-            <span
-              class="bidr-agent-workbench__history-title"
-              :title="item.title"
-            >{{ item.title }}</span>
-            <span class="bidr-agent-workbench__history-meta">
-              <span>{{ formatHistoryTime(item.updateTime) }}</span>
-              <span v-if="item.messageCount != null">{{ item.messageCount }} 条</span>
-            </span>
-          </button>
+            <button
+              type="button"
+              class="bidr-agent-workbench__history-item"
+              :class="{ 'is-active': item.conversationId === activeConversationId }"
+              @click="onOpenConversation(item)"
+            >
+              <span
+                class="bidr-agent-workbench__history-title"
+                :title="item.title"
+              >{{ item.title }}</span>
+              <span class="bidr-agent-workbench__history-meta">
+                <span>{{ formatHistoryTime(item.updateTime) }}</span>
+                <span v-if="item.messageCount != null">{{ item.messageCount }} 条</span>
+              </span>
+            </button>
+            <!-- 删除单条历史：悬停/触屏常显；独立按钮（不能嵌在条目 button 里） -->
+            <button
+              type="button"
+              class="bidr-agent-workbench__history-del"
+              title="删除这条历史"
+              @click.stop="onDeleteConversation(item)"
+            >
+              <DeleteOutlined />
+            </button>
+          </div>
         </template>
         <div
           v-else
           class="bidr-agent-workbench__history-empty"
-        >暂无历史问答</div>
+        >
+          暂无历史问答
+        </div>
       </div>
     </aside>
-
-    <!-- 主区：头部（scope chip＋会话态模型选择器＋宿主 #scope 槽）＋地面态/会话态切换 -->
-    <div class="bidr-agent-workbench__main">
-      <div class="bidr-agent-workbench__head">
-        <span
-          v-if="scopeLabel"
-          class="bidr-agent-workbench__scope-chip"
-          :title="scopeLabel"
-        >{{ scopeLabel }}</span>
-        <span class="bidr-agent-workbench__head-spacer"></span>
-        <a-select
-          v-if="wb.sessionId && hasModelOptions"
-          class="bidr-agent-workbench__model"
-          size="small"
-          :value="wb.selectedModel"
-          :placeholder="wb.effectiveModel || '当前模型'"
-          :options="modelSelectOptions"
-          @change="onSelectModel"
-        />
-        <!-- 宿主自绘选择面板透传缝（本期不用，槽先留） -->
-        <slot name="scope"></slot>
-      </div>
-
-      <!-- 会话态：单会话工作台（引擎/渲染/控制全在 AgentPane；可续跑） -->
-      <AgentPane
-        v-if="wb.sessionId"
-        class="bidr-agent-workbench__pane"
-        variant="workbench"
-        :session-id="wb.sessionId"
-        :capabilities="wb.capabilities"
-        :health="wb.health"
-        :model="wb.effectiveModel"
-        :tool-labels="toolLabels"
-        :initial-instruction="wb.initialInstruction"
-        @finished="onPaneFinished"
-        @restart="wb.restart"
-      />
-
-      <!-- 地面态：输入发起（模型选择器在 Composer bar-left 槽，models 非空才渲染） -->
-      <div
-        v-else
-        class="bidr-agent-workbench__ground"
-      >
-        <div class="bidr-agent-workbench__ground-hint">
-          <RobotOutlined class="bidr-agent-workbench__ground-icon" />
-          <p>输入内容发起会话</p>
-          <span>可拖入附件补充素材；发起后这里展示执行过程，结束后可继续追问</span>
-        </div>
-        <Composer
-          class="bidr-agent-workbench__composer"
-          v-model:text="wb.input"
-          status=""
-          :waiting-question="false"
-          :disabled="false"
-          :items="wb.files"
-          :sending="wb.starting"
-          :uploading="wb.processing"
-          sendable
-          :send-disabled="wb.sendBlocked"
-          :capabilities="wb.capabilities"
-          :health="wb.health"
-          :model="wb.effectiveModel"
-          show-health
-          @send="wb.start"
-          @files="wb.addFiles"
-          @remove="wb.removeFile"
-          @retry="wb.retryFile"
-        >
-          <template #bar-left>
-            <a-select
-              v-if="hasModelOptions"
-              class="bidr-agent-workbench__model"
-              size="small"
-              :value="wb.selectedModel"
-              :placeholder="wb.effectiveModel || '当前模型'"
-              :options="modelSelectOptions"
-              @change="onSelectModel"
-            />
-          </template>
-        </Composer>
-      </div>
-    </div>
   </div>
 </template>
 
 <script lang="ts" setup>
 /**
- * AgentWorkbench —— 页面级「左历史栏＋单会话工作台」开箱形态（棒4，framework 通用件）
+ * AgentWorkbench —— 页面级「单会话工作台＋右历史栏」开箱形态（棒4，framework 通用件）
  *
  * 地面态＝Composer 发起（模型选择器在 bar-left 槽）；会话态＝AgentPane 过程工作台。
  * 引擎在本目录 useAgentWorkbench（素材暂存链/发起/历史/在途找回/模型选择全套）。
  * 🔴 纯框架件：零业务常量；能力位驱动显隐；双宿主共享。样式统一在 styles.css（.bidr-agent-workbench 域）。
  */
-import { RobotOutlined } from '@ant-design/icons-vue'
-import { Modal } from 'ant-design-vue'
+import { DeleteOutlined, RobotOutlined } from '@ant-design/icons-vue'
+import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
@@ -152,17 +158,22 @@ interface Props {
   scope?: { label?: string; payload?: Record<string, any> }
   /** 历史列表条数（缺省 50，新→旧） */
   historyPageSize?: number
+  /** 终态是否显示「重新发起」（缺省 true；工作台形态下与「新对话」重复，宿主可按业务关掉） */
+  showRestart?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   toolLabels: undefined,
   scope: undefined,
-  historyPageSize: 50
+  historyPageSize: 50,
+  showRestart: true
 })
 
 const emit = defineEmits<{
   /** 会话终态上抛（宿主刷新业务数据用） */
   (e: 'finished', kind: 'finish' | 'error' | 'stopped'): void
+  /** 正文出处链接被点（#doc-<id>）：原样上抛（含链接文字 locator），预览面与定位由宿主实现 */
+  (e: 'docOpen', docId: string, locator?: string): void
 }>()
 
 const wb = reactive(useAgentWorkbench({
@@ -171,13 +182,12 @@ const wb = reactive(useAgentWorkbench({
   onTerminal: (kind) => emit('finished', kind)
 }))
 
-// ==================== 模型选择器（棒3 契约：models 未配不渲染） ====================
+// ==================== 模型切换（入口＝Composer 里的模型名，点文字出候选列表） ====================
 
-const hasModelOptions = computed(() => (wb.modelInfo.models?.length ?? 0) > 0)
-const modelSelectOptions = computed(() =>
-  (wb.modelInfo.models || []).map(m => ({ label: m, value: m })))
+/** 可切换候选模型：转发引擎（./useAgentModel 单源）；空＝模型名只作展示小字，不可点 */
+const modelNames = computed<string[]>(() => wb.modelNames)
 
-const onSelectModel = (value: any) => {
+const onSelectModel = (value: string) => {
   void wb.selectModel(String(value ?? ''))
 }
 
@@ -194,6 +204,34 @@ const onOpenConversation = (item: { conversationId: string }) => {
 const onNewConversation = () => {
   activeConversationId.value = null
   wb.resetPanel()
+}
+
+/** 出处链接点击转发：把「文档 id + 链接文字（可带“引号定位”）」一并交给宿主预览面 */
+const onDocOpen = (docId: string, locator?: string) => {
+  emit('docOpen', docId, locator)
+}
+
+/** 删除单条历史：确认后调后端（仅本人），打开中的那条一并回地面态 */
+const onDeleteConversation = (item: { conversationId: string; title: string }) => {
+  Modal.confirm({
+    title: '删除历史问答',
+    content: `「${item.title}」删除后不可恢复，是否继续？`,
+    okText: '删除',
+    okType: 'danger',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await wb.removeConversation(item.conversationId)
+        if (activeConversationId.value === item.conversationId) {
+          activeConversationId.value = null
+          wb.resetPanel()
+        }
+        message.success('已删除')
+      } catch (e: any) {
+        message.error(e?.message || '删除失败，请稍后重试')
+      }
+    }
+  })
 }
 
 /** updateTime 毫秒时间戳 → 短格式；字符串（后端已格式化）原样展示 */

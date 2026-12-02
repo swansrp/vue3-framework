@@ -282,6 +282,24 @@ export interface AgentLogItem {
   text: string
 }
 
+/**
+ * 单轮结论卡条目（2026-12-02）：每个 run 的 finish 事件生成一条，进消息流——
+ * 历史轮次的结论常驻可见，不再由「会话终态快照」单卡覆盖（续跑时旧结论消失的根因就是它）。
+ * durationText＝本轮 run_start→finish 的耗时（双戳齐全且 ≥1 秒才算）。
+ */
+export interface AgentConclusionItem {
+  kind: 'conclusion'
+  id: string
+  seq: number
+  time: number
+  /** 结论摘要正文（finish 事件 payload） */
+  text: string
+  /** 本轮耗时文案（如「2分41秒」；不足 1 秒/缺戳为空串） */
+  durationText?: string
+  /** 轮次序号（1 起；多轮续跑时第几轮） */
+  round?: number
+}
+
 export type AgentViewItem =
   | AgentTextItem
   | AgentToolItem
@@ -289,6 +307,7 @@ export type AgentViewItem =
   | AgentArtifactCardItem
   | AgentStatusItem
   | AgentLogItem
+  | AgentConclusionItem
 
 /** 字节数人性化（chips/文件卡共用；1 位小数足够展示） */
 export const formatFileSize = (size?: number | null): string => {

@@ -54,6 +54,7 @@
       ref="bodyRef"
       class="bidr-agent-pane__body"
       @scroll="onBodyScroll"
+      @click="onBodyClick"
     >
       <!-- 阶段条（AgentStages 复用件，棒1）：自主规划边执行边跳动，对话流顶部展示全局进度；
            运行中/终态都显示（终态保留回看，对齐 agentChat）；未声明阶段的 agent 不渲染 -->
@@ -188,6 +189,20 @@
           </span>
         </div>
 
+        <!-- 单轮结论卡（finish 事件，每 run 一张常驻流里）：历史轮次不再被会话终态快照覆盖；
+             操作条（评价/复制/回复时间）在卡内悬停显形（2026-12-02 用户口径） -->
+        <AgentConclusionCard
+          v-else-if="item.kind === 'conclusion'"
+          kind="finish"
+          title="任务完成"
+          :text="item.text"
+          :total-text="item.durationText || ''"
+          :time="fmtTime(item.time)"
+          :ratingable="!readOnly"
+          :rating-value="ratingOfRound(item.round)"
+          @rate="onRate($event, item.round)"
+        />
+
         <div
           v-else-if="item.kind === 'status'"
           class="bidr-agent-strip"
@@ -237,38 +252,19 @@
       <!-- 终态结论卡（U73：不再标「AI」说话人，卡片本身即模型输出）——
            两栈单源组件（agentChat 同款，S5），正文走共享 markdown 管线（含圈号分行兜底）；
            totalText＝全程三口径之一（startedAt→endedAt，棒1） -->
+      <!-- 会话级兜底结论卡：末轮成功时让位给流内 finish 卡片（否则重复）；
+           末轮失败/停止或无 finish 事件时仍在此收口 -->
       <AgentConclusionCard
-        v-if="conclusion"
+        v-if="conclusion && !(conclusion.kind === 'finish' && hasStreamConclusions)"
         :kind="conclusion.kind"
         :title="conclusion.title"
         :text="conclusion.text || ''"
         :total-text="totalText"
+        :time="conclusionTime"
+        :ratingable="!readOnly"
+        :rating-value="ratingOfRound(undefined)"
+        @rate="onRate($event, undefined)"
       />
-
-      <!-- 终态评价区（规格 §10，棒1）：like/dislike 方钮（同值再点＝取消，对齐 agentChat）；
-           status 快照无 rating 回显字段（M-5 取证），本会话内存态——刷新后不回显为已知项 -->
-      <div
-        v-if="conclusion && !readOnly"
-        class="bidr-agent-rate"
-      >
-        <span class="bidr-agent-rate__label">本次会话：</span>
-        <span
-          class="bidr-agent-rate__btn"
-          :class="{ 'is-active': rating === 'like' }"
-          title="有帮助"
-          @click="onRate('like')"
-        >
-          <LikeOutlined />
-        </span>
-        <span
-          class="bidr-agent-rate__btn is-dislike"
-          :class="{ 'is-active': rating === 'dislike' }"
-          title="没帮助"
-          @click="onRate('dislike')"
-        >
-          <DislikeOutlined />
-        </span>
-      </div>
     </div>
 
     <!-- AI 决策问题（ask_user waiting）：AskDecisionCard 单源（S10，规格 §05）——
@@ -315,12 +311,14 @@
       show-health
       :health="health"
       :model="model"
+      :model-options="modelOptions"
       @send="onSend"
       @stop="onStop"
       @pause="onPause"
       @files="onFiles"
       @retry="onRetryFile"
       @remove="removeAttachment"
+      @model-change="emit('modelChange', $event)"
     />
 
     <!-- 面板级文件拖拽落区提示（Composer 内另有自己的高亮，根级只覆盖其余区域） -->
@@ -350,9 +348,9 @@
 
 <script lang="ts" setup>
 import {
-  CheckCircleFilled, CheckCircleOutlined, DislikeOutlined, FileExcelOutlined,
+  CheckCircleFilled, CheckCircleOutlined, FileExcelOutlined,
   FileImageOutlined, FilePdfOutlined, FilePptOutlined, FileTextOutlined,
-  FileWordOutlined, LikeOutlined, RobotOutlined
+  FileWordOutlined, RobotOutlined
 } from '@ant-design/icons-vue'
 import { message } from 'ant-design-vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch, type Component } from 'vue'
@@ -389,6 +387,8 @@ interface Props {
   health?: Record<string, string> | null
   /** 当前模型名（宿主页从系统参数读取后传入；显示在 Composer 右下角按钮区左侧） */
   model?: string
+  /** 可切换候选模型（非空时 Composer 里那段模型名文字即切换入口；空＝只展示） */
+  modelOptions?: string[]
   /** 终态时是否显示「重新发起」 */
   showRestart?: boolean
   /** 只读回放态：隐藏底部 Composer 与拖拽落区（历史会话回放由宿主页提供修订输入条，避免双输入框） */
@@ -411,6 +411,7 @@ const props = withDefaults(defineProps<Props>(), {
   capabilities: () => [],
   health: null,
   model: '',
+  modelOptions: () => [],
   showRestart: true,
   readOnly: false,
   initialInstruction: ''
@@ -419,10 +420,14 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<{
   (e: 'finished', kind: 'finish' | 'error' | 'stopped'): void
   (e: 'restart'): void
+  /** 模型候选点选（Composer 模型名下拉）：上抛宿主走切换口径（RUNNING 期只记选/非 RUNNING 走 resume） */
+  (e: 'modelChange', model: string): void
   /** 终态续写兜底：就地续跑失败（老会话无快照/后端拒绝）时上抛宿主，携该版底稿开新修订会话 */
   (e: 'followup', text: string): void
   /** 待确认口径改口径（棒1）：签名与 agentChat 一致，业务壳监听后触发受影响产出重算 */
   (e: 'confirmation-revised', item: AgentConfirmationT, note: string): void
+  /** 正文里的出处链接被点（#doc-<id>，业务编排约定的锚点；locator＝链接文字，宿主可据此定位） */
+  (e: 'docOpen', docId: string, locator?: string): void
 }>()
 
 // ==================== 正文 Markdown 渲染 ====================
@@ -504,23 +509,37 @@ const onConfirmationRevised = (item: AgentConfirmationT, note: string) => {
 // ==================== 终态评价（棒1，规格 §10；对齐 agentChat） ====================
 
 // status 快照无 rating 回显字段（M-5 取证：评价落 skill 底座 SkillRatingRecord，
-// status VO 无该字段），本会话内存态；换会话即重置（刷新后不回显＝已知项）
-const rating = ref<'like' | 'dislike' | null>(null)
+// status VO 无该字段），本会话内存态；换会话即重置（刷新后不回显＝已知项）。
+// 2026-12-02：评价挂到每张结论卡（操作条悬停显形），按轮各记一份；后端 ratingId=sessionId:runIndex
+const ratingByRound = ref<Record<number, 'like' | 'dislike'>>({})
+/** 点踩反馈弹层当前归属的轮次（undefined＝会话级兜底卡） */
+const feedbackRound = ref<number | undefined>(undefined)
 const feedbackOpen = ref(false)
 const feedbackText = ref('')
 
+/** 取某轮评价态（undefined 轮次＝兜底卡，键 0） */
+const ratingOfRound = (round?: number): 'like' | 'dislike' | null =>
+  ratingByRound.value[round ?? 0] || null
+
 /** 评价接线（同值再点＝取消，空串提交；首次点踩先弹反馈收集再提交） */
-const onRate = async (value: 'like' | 'dislike') => {
+const onRate = async (value: 'like' | 'dislike', round?: number) => {
   const sid = props.sessionId
   if (!sid) return
-  if (value === 'dislike' && rating.value !== 'dislike') {
+  const key = round ?? 0
+  const current = ratingByRound.value[key]
+  if (value === 'dislike' && current !== 'dislike') {
+    feedbackRound.value = round
     feedbackOpen.value = true
     return
   }
-  const next = rating.value === value ? '' : value
+  const next = current === value ? '' : value
   try {
-    await sessionRate(sid, next)
-    rating.value = (next || null) as 'like' | 'dislike' | null
+    await sessionRate(sid, next, undefined, round)
+    if (next) {
+      ratingByRound.value[key] = next
+    } else {
+      delete ratingByRound.value[key]
+    }
   } catch (e: any) {
     message.error(e?.message || '评价失败')
   }
@@ -529,21 +548,24 @@ const onRate = async (value: 'like' | 'dislike') => {
 const submitFeedback = async () => {
   const sid = props.sessionId
   if (!sid) return
+  const round = feedbackRound.value
   try {
-    await sessionRate(sid, 'dislike', feedbackText.value.trim() || undefined)
-    rating.value = 'dislike'
+    await sessionRate(sid, 'dislike', feedbackText.value.trim() || undefined, round)
+    ratingByRound.value[round ?? 0] = 'dislike'
   } catch (e: any) {
     message.error(e?.message || '评价失败')
   } finally {
     feedbackOpen.value = false
     feedbackText.value = ''
+    feedbackRound.value = undefined
   }
 }
 
 // 换会话即复位：口径裁决遮罩/评价态不跨会话残留
 watch(() => props.sessionId, () => {
   resolvedConfirmIds.value = new Set()
-  rating.value = null
+  ratingByRound.value = {}
+  feedbackRound.value = undefined
   feedbackOpen.value = false
   feedbackText.value = ''
 })
@@ -798,6 +820,9 @@ const conclusion = computed(() => {
   return { kind: 'stopped' as const, title: '已停止', text: status.value?.error || '已完成部分保留，可重新发起继续' }
 })
 
+/** 流里是否已有 finish 结论卡：末轮成功时底部会话卡让位（流内每轮卡片即全部历史，2026-12-02） */
+const hasStreamConclusions = computed(() => items.value.some(i => i.kind === 'conclusion'))
+
 // ==================== 全程三口径（棒1）：结论卡全程＋头部运行秒表 ====================
 
 /** 结论卡全程时长：startedAt→endedAt（终态快照双戳齐全才算；不足 1 秒不出） */
@@ -806,6 +831,12 @@ const totalText = computed(() => {
   if (!isTerminal.value || !startedAt || !endedAt) return ''
   const sec = Math.round((endedAt - startedAt) / 1000)
   return sec >= 1 ? fmtDuration(sec) : ''
+})
+
+/** 兜底结论卡的回复时间（终态快照 endedAt；卡内悬停条右缘展示） */
+const conclusionTime = computed(() => {
+  const t = status.value?.endedAt
+  return t ? fmtTime(t) : ''
 })
 
 /** 头部运行秒表：RUNNING（非只读回放）时状态文案后「· X分X秒」，nowTick 每秒驱动；
@@ -1126,6 +1157,21 @@ const livePreviewLine = computed(() => {
 
 const bodyRef = ref<HTMLDivElement | null>(null)
 const { onScroll: onBodyScroll, scrollBottom: stickBottom } = useStickScroll(() => bodyRef.value, 48)
+
+/**
+ * 正文点击委派：出处链接（业务编排约定的 {@code #doc-<id>} 锚点，如
+ * {@code [《文件名》“定位原句”](#doc-8)}）不上浏览器跳转，交宿主开原文预览；
+ * 链接文字一并上抛——宿主可从中取“引号定位”做自动滚动定位。
+ * 框架只认「#doc-」这一通用锚点形态，文档来源与预览面由宿主实现。
+ */
+const onBodyClick = (e: MouseEvent) => {
+  const el = (e.target as HTMLElement | null)?.closest?.('a[href^="#doc-"]') as HTMLElement | null
+  if (!el) return
+  const docId = (el.getAttribute('href') || '').replace('#doc-', '').trim()
+  if (!docId) return
+  e.preventDefault()
+  emit('docOpen', docId, (el.textContent || '').trim())
+}
 
 watch(() => items.value.length, () => stickBottom())
 watch(liveText, () => stickBottom())

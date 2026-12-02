@@ -52,9 +52,33 @@
       <slot name="bar-left"></slot>
       <span class="bidr-agent-composer__spacer"></span>
       <slot name="bar-right"></slot>
-      <!-- 当前模型名（右下角按钮区左侧，2026-11-18 用户要求）：让用户知道这次跑的是哪个模型 -->
+      <!-- 当前模型名（右下角按钮区左侧）：让用户知道这次跑的是哪个模型。
+           modelOptions 非空时这段文字本身就是切换入口——点它出候选列表（不另起下拉框） -->
+      <a-dropdown
+        v-if="model && modelOptions.length"
+        :trigger="['click']"
+        placement="topRight"
+      >
+        <span
+          class="bidr-agent-composer__model is-switchable"
+          :title="`当前模型：${model}（点击切换）`"
+        >{{ model }}<DownOutlined class="bidr-agent-composer__model-caret" /></span>
+        <template #overlay>
+          <a-menu
+            :selected-keys="[model]"
+            @click="onModelMenuClick"
+          >
+            <a-menu-item
+              v-for="candidate in modelOptions"
+              :key="candidate"
+            >
+              {{ candidate }}
+            </a-menu-item>
+          </a-menu>
+        </template>
+      </a-dropdown>
       <span
-        v-if="model"
+        v-else-if="model"
         class="bidr-agent-composer__model"
         :title="`当前模型：${model}`"
       >{{ model }}</span>
@@ -127,7 +151,7 @@
 
 <script lang="ts" setup>
 import {
-  ArrowUpOutlined, PaperClipOutlined, PauseOutlined, StopOutlined
+  ArrowUpOutlined, DownOutlined, PaperClipOutlined, PauseOutlined, StopOutlined
 } from '@ant-design/icons-vue'
 import { computed, ref, watch } from 'vue'
 
@@ -178,6 +202,8 @@ interface Props {
   health?: Record<string, string> | null
   /** 当前模型名（右下角按钮区左侧小字；空/缺省不渲染） */
   model?: string
+  /** 可切换的候选模型（非空时模型名即切换入口：点文字出候选列表；空＝纯展示小字） */
+  modelOptions?: string[]
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -196,7 +222,8 @@ const props = withDefaults(defineProps<Props>(), {
   collectFiles: undefined,
   showHealth: false,
   health: null,
-  model: ''
+  model: '',
+  modelOptions: () => []
 })
 
 const emit = defineEmits<{
@@ -207,7 +234,14 @@ const emit = defineEmits<{
   (e: 'remove', uid: string): void
   (e: 'retry', uid: string): void
   (e: 'update:text', value: string): void
+  /** 模型候选点选（modelOptions 下拉）：上抛宿主决定记选/续跑口径 */
+  (e: 'modelChange', model: string): void
 }>()
+
+/** 模型候选菜单点选 → 上抛（a-menu 的 click 载荷带 key） */
+const onModelMenuClick = (info: { key: string | number }) => {
+  emit('modelChange', String(info.key))
+}
 
 const canUpload = computed(() => props.capabilities.includes(AGENT_CAPABILITY.FILES_UPLOAD))
 const attachDisabled = computed(() => props.disabled || props.uploading)
