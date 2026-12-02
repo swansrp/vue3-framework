@@ -923,13 +923,13 @@ function generateApiFunction(path, method, operation, envConfig, usedNames, cont
   if (isUploadApi) {
     // 文件上传接口使用 upload 方法
     if (queryParams.length > 0 && hasRequestBody) {
-      code += `  return upload(api, params || {}, data || {}, onUploadProgress || (() => {}));\n`;
+      code += `  return uploadFile(api, params || {}, data || {}, onUploadProgress || (() => {}));\n`;
     } else if (queryParams.length > 0) {
-      code += `  return upload(api, params || {}, {}, onUploadProgress || (() => {}));\n`;
+      code += `  return uploadFile(api, params || {}, {}, onUploadProgress || (() => {}));\n`;
     } else if (hasRequestBody) {
-      code += `  return upload(api, {}, data || {}, onUploadProgress || (() => {}));\n`;
+      code += `  return uploadFile(api, {}, data || {}, onUploadProgress || (() => {}));\n`;
     } else {
-      code += `  return upload(api, {}, {}, onUploadProgress || (() => {}));\n`;
+      code += `  return uploadFile(api, {}, {}, onUploadProgress || (() => {}));\n`;
     }
   } else {
     // 普通接口使用 request 方法
@@ -1197,7 +1197,9 @@ function generateCommonTypesFile(allSchemas, controllerGroups, envConfig) {
 }
 
 // 生成单个文件内容（按tag description分组）
-function generateControllerFile(controllerName, controllerData, envConfig) {
+// 🔴 2026-12-02：控制器类型改为「公共类型走 common，其余走自己的 xxxControllerTypes」，
+// 不再从 '@/apis/types' 桶导入——桶里的同名类型会让 TS2308 且运行时归属不确定。
+function generateControllerFile(controllerName, controllerData, envConfig, typeSplit = { common: new Set(), own: new Set() }) {
   let content = `// ==================== ${controllerData.tagDescription || controllerData.tag} API ====================\n`;
   content += `// 项目: ${envConfig.projectName}\n`;
   content += `// 文件: ${controllerName}.ts\n`;
@@ -1213,23 +1215,37 @@ function generateControllerFile(controllerName, controllerData, envConfig) {
   // 导入语句
   content += `import { buildGetApiByType, buildPostApiByType } from '@/framework/apis'\n`;
   if (hasUploadApi) {
-    // 如果包含上传接口，同时导入 request 和 upload
-    content += `import { request, upload } from '@/framework/network/request'\n`;
+    // 上传 helper 用别名：本文件可能导出名为 upload 的 API，直接 import { upload } 会被
+    // `export const upload` 遮蔽成自递归（2026-12-02 InkHub 实证）。
+    content += `import { request, upload as uploadFile } from '@/framework/network/request'\n`;
   } else {
     // 否则只导入 request
     content += `import { request } from '@/framework/network/request'\n`;
   }
   
-  // 如果有使用到的类型，导入类型
+  // 如果有使用到的类型，按来源拆成两条 import（公共类型 / 本控制器类型）
   if (controllerData.usedTypeNames && controllerData.usedTypeNames.size > 0) {
     const typeNames = Array.from(controllerData.usedTypeNames).sort();
-    content += `import type { ${typeNames.join(', ')} } from '@/apis/types'\n`;
+    const commonNames = typeNames.filter(n => typeSplit.common.has(n) && !typeSplit.own.has(n));
+    const ownNames = typeNames.filter(n => !commonNames.includes(n));
+    if (commonNames.length > 0) {
+      content += `import type { ${commonNames.join(', ')} } from '@/apis/types/common'\n`;
+    }
+    if (ownNames.length > 0) {
+      content += `import type { ${ownNames.join(', ')} } from '@/apis/types/${controllerName}Types'\n`;
+    }
   }
   
   content += '\n';
   
-  // API函数
-  content += controllerData.functions.join('');
+  // API函数（兜底去重：swagger 的 /x 与 /x/** 可能生成同名函数，重名会让 TS2451）
+  const seenFnNames = new Map();
+  const dedupedFunctions = controllerData.functions.map(code => code.replace(/export const (\w+)/g, (match, name) => {
+    const count = (seenFnNames.get(name) || 0) + 1;
+    seenFnNames.set(name, count);
+    return count === 1 ? match : `export const ${name}${count}`;
+  }));
+  content += dedupedFunctions.join('');
   
   return content;
 }
@@ -1461,19 +1477,61 @@ function generateBasicTypesFile(controllerName, controllerData, envConfig) {
 }
 
 // 生成索引文件
+// 🔴 2026-12-02：不再逐控制器 `export *`——多个控制器有同名操作（list/detail/pivot/upload…），
+// 全量再导出会触发 TS2308 且无法表达“要哪一个控制器的方法”。这里只导出「全局唯一」的方法名；
+// 重名方法不导出，业务请直接 `import { xxx } from '@/apis/xxxController'`。
 function generateIndexFile(controllerGroups) {
   let content = `// ==================== 自动生成的API导出 ====================\n`;
   content += `// 位置: src/apis/\n`;
   content += `// 说明: 每个API操作按其tag description单独生成文件\n`;
+  content += `// 注意: 本桶只导出全局唯一的方法名；重名方法（list/detail/pivot/upload…）\n`;
+  content += `//       请直接 import { xxx } from '@/apis/<controller>'，不要依赖桶。\n`;
   content += `// ============================================================\n\n`;
-  
+
+  // 收集每个方法名出现在哪些控制器里
+  const nameToControllers = new Map();
+  Object.keys(controllerGroups).forEach(controllerName => {
+    const usedNames = controllerGroups[controllerName].usedNames || new Set();
+    usedNames.forEach(name => {
+      if (!nameToControllers.has(name)) nameToControllers.set(name, []);
+      nameToControllers.get(name).push(controllerName);
+    });
+  });
+
+  // 只保留唯一名，按控制器分组
+  const exportsByController = new Map();
+  const conflicts = new Map();
+  Array.from(nameToControllers.keys()).sort().forEach(name => {
+    const owners = nameToControllers.get(name);
+    if (owners.length === 1) {
+      const owner = owners[0];
+      if (!exportsByController.has(owner)) exportsByController.set(owner, []);
+      exportsByController.get(owner).push(name);
+    } else {
+      conflicts.set(name, owners);
+    }
+  });
+
   Object.keys(controllerGroups).forEach(controllerName => {
     const controllerData = controllerGroups[controllerName];
     const description = controllerData.tagDescription || controllerData.tag || '无描述';
+    const names = exportsByController.get(controllerName) || [];
     content += `// ${description}\n`;
-    content += `export * from './${controllerName}';\n\n`;
+    if (names.length > 0) {
+      content += `export { ${names.join(', ')} } from './${controllerName}';\n\n`;
+    } else {
+      content += `// （本控制器方法均与其它控制器重名，未进桶；请直引本文件）\n\n`;
+    }
   });
-  
+
+  if (conflicts.size > 0) {
+    content += `// 以下方法名在多个控制器重复，未从桶导出（请直引具体控制器）：\n`;
+    Array.from(conflicts.keys()).sort().forEach(name => {
+      content += `//   ${name}: ${conflicts.get(name).join(', ')}\n`;
+    });
+    content += '\n';
+  }
+
   return content;
 }
 
@@ -1547,8 +1605,18 @@ async function main() {
     Object.keys(controllerGroups).forEach(controllerName => {
       const controllerData = controllerGroups[controllerName];
       
-      // 生成API文件
-      const fileContent = generateControllerFile(controllerName, controllerData, envConfig);
+      // 生成API文件（类型按 common / 本控制器类型拆分导入）
+      const commonTypeNameSet = new Set(Array.from(commonSchemas).map(schema => processSchemaName(schema).name));
+      const ownTypeNameSet = new Set();
+      Array.from(controllerData.usedSchemas || []).forEach(schema => {
+        if (!commonSchemas.has(schema)) {
+          ownTypeNameSet.add(processSchemaName(schema).name);
+        }
+      });
+      const fileContent = generateControllerFile(controllerName, controllerData, envConfig, {
+        common: commonTypeNameSet,
+        own: ownTypeNameSet
+      });
       const outputFile = path.join(outputDir, `${controllerName}.ts`);
       fs.writeFileSync(outputFile, fileContent, 'utf-8');
       
@@ -1582,11 +1650,12 @@ async function main() {
     fs.writeFileSync(indexFile, indexContent, 'utf-8');
     console.log(`✓ 生成 index.ts`);
     
-    // 生成types的索引文件 - 使用显式导出避免重复
+    // 生成types的索引文件 - 显式导出「全局唯一」类型，避免同名冲突（2026-12-02）
     console.log('\n🔍 收集所有导出类型...');
-    const allExportedTypes = new Set();
-    const typeFileMap = new Map(); // key: typeName, value: fileName
-    
+    const typeFileMap = new Map(); // key: typeName, value: fileName（首次出现者）
+    const duplicateTypeNames = new Set();
+    const commonTypeNames = new Set(Array.from(commonSchemas).map(schema => processSchemaName(schema).name));
+
     // 预先收集所有类型，检测冲突
     Object.keys(controllerGroups).forEach(controllerName => {
       const typesFile = path.join(typesDir, `${controllerName}Types.ts`);
@@ -1597,53 +1666,51 @@ async function main() {
         for (const match of exportMatches) {
           const typeName = match[1];
           if (typeFileMap.has(typeName)) {
-            // 检测到重复，记录但不阻止
-            // console.log(`  ⚠️  重复类型: ${typeName} (在 ${typeFileMap.get(typeName)} 和 ${controllerName}Types 中)`);
+            duplicateTypeNames.add(typeName);
           } else {
-            console.log(`  [32m✓[0m 生成类型: ${typeName} (在 ${controllerName}Types 中)`);
+            console.log(`  \u2705 生成类型: ${typeName} (在 ${controllerName}Types 中)`);
             typeFileMap.set(typeName, controllerName + 'Types');
-            allExportedTypes.add(typeName);
           }
         }
       }
     });
-    
-    // 生成 types/index.ts ，使用注释说明重复的类型
+
+    // 生成 types/index.ts：只导出公共类型 + 各文件全局唯一类型
     let typesIndexContent = `// ==================== 自动生成的Types导出 ====================\n`;
     typesIndexContent += `// 位置: src/apis/types/\n`;
     typesIndexContent += `// 说明: 每个API控制器的类型定义\n`;
-    typesIndexContent += `// 注意: 如果多个文件中有相同的类型名称，请直接从对应的文件导入\n`;
+    typesIndexContent += `// 注意: 本桶只导出「全局唯一」类型名；跨文件同名类型（IdReqVO/OrderItem/...）\n`;
+    typesIndexContent += `//       请直接 import type { X } from '@/apis/types/<controller>Types'，不要依赖桶。\n`;
     typesIndexContent += `// ============================================================\n\n`;
-    
-    // 导出公共类型
     typesIndexContent += `// 公共类型 (多个控制器共享)\n`;
     typesIndexContent += `export * from './common';\n\n`;
-    
-    // 使用 export * ，但添加说明
-    typesIndexContent += `/**\n`;
-    typesIndexContent += ` * 注意：由于Swagger生成的API可能在不同控制器中使用相同的类型名称，\n`;
-    typesIndexContent += ` * 如果出现类型名冲突，建议直接从具体的类型文件导入：\n`;
-    typesIndexContent += ` * \n`;
-    typesIndexContent += ` * import type { YourType } from '@/apis/types/specificControllerTypes'\n`;
-    typesIndexContent += ` * \n`;
-    typesIndexContent += ` * 而不是使用：\n`;
-    typesIndexContent += ` * import type { YourType } from '@/apis/types'\n`;
-    typesIndexContent += ` */\n\n`;
-    
-    Object.keys(controllerGroups).forEach(controllerName => {
-      const controllerData = controllerGroups[controllerName];
-      const description = controllerData.tagDescription || controllerData.tag || '无描述';
-      typesIndexContent += `// ${description}\n`;
-      typesIndexContent += `export * from './${controllerName}Types';\n\n`;
+    typesIndexContent += `// 各控制器独有类型（仅全局唯一名；重名类型见文末清单，请直引具体文件）\n`;
+
+    const typesByFile = new Map();
+    Array.from(typeFileMap.keys()).sort().forEach(typeName => {
+      if (commonTypeNames.has(typeName)) return;
+      const fileName = typeFileMap.get(typeName);
+      if (!typesByFile.has(fileName)) typesByFile.set(fileName, []);
+      typesByFile.get(fileName).push(typeName);
     });
-    
+    Array.from(typesByFile.keys()).sort().forEach(fileName => {
+      typesIndexContent += `export type { ${typesByFile.get(fileName).join(', ')} } from './${fileName}';\n`;
+    });
+    typesIndexContent += '\n';
+
+    if (duplicateTypeNames.size > 0) {
+      typesIndexContent += `// 以下类型名在多个控制器重复，未从桶导出（请直引具体控制器类型文件）：\n`;
+      Array.from(duplicateTypeNames).sort().forEach(typeName => {
+        typesIndexContent += `//   ${typeName}\n`;
+      });
+      typesIndexContent += '\n';
+    }
+
     const typesIndexFile = path.join(typesDir, 'index.ts');
     fs.writeFileSync(typesIndexFile, typesIndexContent, 'utf-8');
     console.log(`✓ 生成 types/index.ts`);
-    
-    if (typeFileMap.size !== allExportedTypes.size) {
-      console.log(`\n⚠️  检测到 ${typeFileMap.size - allExportedTypes.size} 个重复的类型名称`);
-      console.log(`   建议直接从具体的 types 文件导入以避免歧义\n`);
+    if (duplicateTypeNames.size > 0) {
+      console.log(`\n⚠️  检测到 ${duplicateTypeNames.size} 个跨文件重复的类型名称（未进桶，请直引具体文件）\n`);
     }
     
     // 输出统计信息
@@ -1656,12 +1723,13 @@ async function main() {
     console.log(`  - 忽略的API: ${ignoredCount} 个 (以'系统'开头)`);
     console.log(`  - 平均每个文件: ${Math.round(totalFunctions / controllerCount)} 个API`);
     
-    // 输出使用说明
+    // 输出使用说明（2026-12-02：推荐直引具体控制器，桶只保全局唯一名）
     console.log('\n🎉 API生成完成！');
-    console.log('\n📖 使用方式:');
-    console.log('  import { functionName } from "@/apis";');
-    console.log('  import { TypeName } from "@/apis/types";');
+    console.log('\n📖 使用方式（推荐直引，避免同名歧义）:');
+    console.log('  import { functionName } from "@/apis/xxxController";');
+    console.log('  import type { TypeName } from "@/apis/types/xxxControllerTypes";');
     console.log('  import type { CommonType } from "@/apis/types/common"; // 导入共享类型');
+    console.log('  // 桶 "@/apis" / "@/apis/types" 只导出全局唯一名，重名方法/类型请直引具体文件');
     
   } catch (error) {
     console.error('\n❌ 生成失败:', error.message);
