@@ -463,7 +463,8 @@ onMounted(() => {
 <style lang="less" scoped>
 .user-permit-container {
   padding: 20px;
-  height: calc(100vh - 104px); /* 顶部header 60px + history-tab 36px + padding 8px */
+  /* content-body 高度 - 页签条 34px；旧 100vh-104 与顶栏 50px 实际高度失配，多出约 20px 顶出页面级滚动条 */
+  height: calc(100% - 34px);
   background-color: var(--bg-base);
   overflow: hidden;
 

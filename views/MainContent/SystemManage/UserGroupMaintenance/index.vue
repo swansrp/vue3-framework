@@ -38,26 +38,29 @@
             </a-list-item>
           </template>
           <template #header>
-            <div style="display: flex; flex-direction: column; gap: 8px;">
+            <div class="group-category-header">
               <a-input-search
                 v-model:value="inputUserGroupCategoryName"
                 enter-button
                 placeholder="请输入用户组类别名称"
+                size="small"
                 @search="onSearchUserGroupCategory"
               />
-              <div style="display: flex; justify-content: flex-end; gap: 8px;">
+              <a-button
+                size="small"
+                type="primary"
+                @click="addGroupTypeVisible = true"
+              >
+                新增
+              </a-button>
+              <a-tooltip title="导入用户组类型（同 id 类型已存在则整体替换）">
                 <a-button
-                  type="primary"
-                  @click="addGroupTypeVisible = true"
+                  size="small"
+                  @click="importFileInputRef?.click()"
                 >
-                  新增
+                  导入
                 </a-button>
-                <a-tooltip title="导入用户组类型（同 id 类型已存在则整体替换）">
-                  <a-button @click="importFileInputRef?.click()">
-                    导入
-                  </a-button>
-                </a-tooltip>
-              </div>
+              </a-tooltip>
               <input
                 ref="importFileInputRef"
                 type="file"
@@ -575,7 +578,9 @@ watch(inputUserGroupCategoryName, _.debounce(renderUserGroupType, QUERY_INTERVAL
 
 <style scoped>
 .wrapper {
-  height: calc(100vh - 96px); /* 顶部header 60px + history-tab 36px */
+  /* content-body 高度 - 页签条 34px；旧 100vh-96 与顶栏 50px 实际高度失配，
+     恒比可用区高十几像素，顶出宿主页面级滚动条 */
+  height: calc(100% - 34px);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -587,26 +592,54 @@ watch(inputUserGroupCategoryName, _.debounce(renderUserGroupType, QUERY_INTERVAL
   padding: 8px 0 4px;
 }
 
+/* 左列：滚动只留在列表体内部，容器不再双向滚动 */
 .user-group-category-list-wrapper {
-  height: calc(100vh - 155px);
-  overflow-y: auto;
+  height: 100%;
+  overflow: hidden;
 }
 
 .user-group-category-list {
-  width: 250px;
-  height: calc(100vh - 155px);
-  box-shadow: 0 4px 10px 0 rgba(69, 89, 120, 0.5);
+  width: calc(100% - 30px);
+  height: 100%;
   margin: 0 15px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 4px 10px 0 rgba(69, 89, 120, 0.5);
+}
+
+/* 头部单行：搜索框压缩 + 新增/导入 同排 */
+.group-category-header {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.group-category-header :deep(.ant-input-search) {
+  flex: 1 1 auto;
+  min-width: 80px;
+}
+
+.user-group-category-list :deep(.ant-list-header) {
+  padding: 8px;
+}
+
+:deep(.user-group-category-list .ant-spin-nested-loading) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 /* 确保列表内部容器填满高度 */
-.user-group-category-list :deep(.ant-spin-container) {
-  height: 100%;
+:deep(.user-group-category-list .ant-spin-container) {
+  flex: 1 1 auto;
+  min-height: 0;
   overflow: auto;
 }
 
+/* 中列：树自身滚动，单滚动条 */
 .user-group-list-wrapper {
-  height: calc(100vh - 155px);
+  height: 100%;
   overflow-y: auto;
   padding: 10px;
   box-sizing: border-box;
@@ -614,12 +647,44 @@ watch(inputUserGroupCategoryName, _.debounce(renderUserGroupType, QUERY_INTERVAL
   box-shadow: 0 4px 10px 0 rgba(69, 89, 120, 0.5);
 }
 
+/* 右列：容器与 tabs 外壳不滚，滚动下沉到每个 tab 面板（tabpane 自身滚）。
+   编辑树 BindTree 自带 .tree-scroll-wrapper 内滚——外壳同滚会并排出现两条 */
 .user-name-wrapper {
-  height: calc(100vh - 165px);
-  overflow-y: auto;
+  height: calc(100% - 10px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   margin: 10px 0 0 15px;
   border-radius: 8px;
   box-sizing: border-box;
   box-shadow: 0 4px 10px 0 rgba(69, 89, 120, 0.5);
+}
+
+.user-name-wrapper :deep(.ant-tabs) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.user-name-wrapper :deep(.ant-tabs-content-holder) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.user-name-wrapper :deep(.ant-tabs-content) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.user-name-wrapper :deep(.ant-tabs-tabpane) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 </style>

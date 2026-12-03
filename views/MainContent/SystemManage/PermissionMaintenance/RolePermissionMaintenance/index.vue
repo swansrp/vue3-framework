@@ -450,11 +450,12 @@ watch(() => route.query.appCode, () => {
 .role-permission-user-maintenance {
   flex: 1 1 auto;
   min-height: 0;
-  height: 100%;
   overflow: hidden;
 }
 
-/* 左侧角色列表：固定占满高度，列表自身滚动（不随右侧内容变高变矮） */
+/* 左侧角色列表：滚动只留在列表体内部，工具栏固定；容器不再双向滚动
+   （此前 sider 层 overflow:auto ＋ 列表固定 400px 宽，纵向滚动条挤掉宽度后
+   又冒出横向滚动条，横竖两条互相诱发） */
 .role-list-wrap {
   background: var(--bg-elevated);
   height: 100%;
@@ -463,18 +464,67 @@ watch(() => route.query.appCode, () => {
 
 :deep(.role-list-wrap .ant-layout-sider-children) {
   height: 100%;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .role-list {
-  width: 400px;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 
-/* 右侧权限树等内容：自身滚动，不再把整个布局撑高 */
+:deep(.role-list .ant-spin-nested-loading) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.role-list .ant-spin-container) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* 右侧权限树等内容：滚动下沉到每个 tab 面板（tabpane 自身滚），页签条与 tabs 外壳不滚。
+   编辑树 BindTree 自带 .tree-scroll-wrapper 内滚——若外壳也滚会并排出现两条滚动条
+   （holder 一条 + BindTree 内一条），此前「右侧2个滚动条」即此 */
 :deep(.role-permission-user-maintenance .ant-layout-content) {
   height: 100%;
   padding: 20px;
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.role-permission-user-maintenance .ant-tabs) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.role-permission-user-maintenance .ant-tabs-content-holder) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.role-permission-user-maintenance .ant-tabs-content) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+:deep(.role-permission-user-maintenance .ant-tabs-tabpane) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 :deep(.role-list-wrap .ant-spin-container) {

@@ -1013,7 +1013,8 @@ onMounted(() => {
 .ant-dropdown .ant-dropdown-menu.user-dropdown-menu .ant-dropdown-menu-item {
   margin: 2px 4px;
   border-radius: 8px;
-  color: var(--text-secondary, #4d5361);
+  color: var(--text-primary, #1f2430);
+  font-weight: 500;
   transition: all 0.15s;
 }
 
