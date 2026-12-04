@@ -26,9 +26,10 @@
           v-if="showRestart && isTerminal"
           size="small"
           type="text"
+          :title="restartTitle"
           @click="onRestartClick"
         >
-          重新发起
+          {{ restartLabel }}
         </a-button>
       </div>
     </div>
@@ -291,6 +292,49 @@
       v-if="!readOnly"
       :items="planItems"
     />
+
+    <!-- 待插话队列（U180）：运行中 Enter 先落这里，AI 不会收到；点「插队」才真正
+         sessionInterject 进模型下一轮。消息多时可逐条插或全部插队。 -->
+    <div
+      v-if="!readOnly && interjectQueue.length"
+      class="bidr-agent-interject-queue"
+    >
+      <div class="bidr-agent-interject-queue__head">
+        <span class="bidr-agent-interject-queue__title">待插话 {{ interjectQueue.length }} 条</span>
+        <span class="bidr-agent-interject-queue__hint">AI 还没收到，点「插队」才发送</span>
+        <a-button
+          v-if="interjectQueue.length > 1"
+          size="small"
+          type="link"
+          @click="flushAllInterjects"
+        >
+          全部插队
+        </a-button>
+      </div>
+      <div
+        v-for="item in interjectQueue"
+        :key="item.id"
+        class="bidr-agent-interject-queue__item"
+      >
+        <span class="bidr-agent-interject-queue__text">{{ item.text }}</span>
+        <a-button
+          size="small"
+          type="primary"
+          ghost
+          :loading="sending"
+          @click="flushInterject(item)"
+        >
+          {{ canInterjectNow ? '插队' : '发送' }}
+        </a-button>
+        <a-button
+          size="small"
+          type="text"
+          @click="removeInterject(item.id)"
+        >
+          移除
+        </a-button>
+      </div>
+    </div>
 
     <!-- 底部输入区：附件（能力位驱动）+ 发送/暂停/停止；只读回放态隐藏（宿主页另有修订输入条）。
          终态续写（U83 起步、2026-11-19 用户终裁「没有结束的概念」收口）：文字与附件在终态
@@ -613,6 +657,15 @@ const onRestartClick = async () => {
   emit('restart')
 }
 
+/** 终态按钮文案（U176）：已完成≠重试——已完成语义是「另起一份」，中断态才是重新发起 */
+const restartLabel = computed(() =>
+  sessionStatus.value === 'FINISHED' ? '另起一份' : '重新发起')
+
+const restartTitle = computed(() =>
+  sessionStatus.value === 'FINISHED'
+    ? '结束当前会话并回到发起前界面（本次记录仍保留在列表，想继续加工直接在下方输入）'
+    : '重试当前会话；无法续跑时回到发起前界面')
+
 /** 折叠组渲染条目：children 保持事件原顺序（tool/log 混排）；§02 行模型（rows 视图）
  *  已随 AgentProcessGroup 组件内建（棒2 抽出），本面板只管归组编排 */
 interface ProcGroupItem {
@@ -904,12 +957,65 @@ const pausing = ref(false)
  * 发送语义按会话状态路由（自主会话没有"追加用户消息"端点）：
  * - 有 waiting 问题 → 作答（sessionAnswer）；
  * - PAUSED → 补指导语并恢复（sessionResume）；
- * - RUNNING → 插话；终态（含 FINISHED）→ 就地续跑，失败回落 followup 修订链。
+ * - RUNNING → 先入本地待插话队列，用户点「插队」才 sessionInterject（U180：
+ *   用户口径「先排队，要求插队时才发送」，不再 Enter 即进模型）；
+ * - 终态（含 FINISHED）→ 就地续跑，失败回落 followup 修订链。
  */
-// 发送后清掉已上传的待发附件（2026-11-16 口径：附件已给到模型，不再占输入区）；
-// 上传中/失败条目保留给用户处理
-const onSend = async (text: string) => {
-  if (!props.sessionId) return
+
+/** 待插话队列（运行中暂存，不发给模型；AI 下一轮只会在用户点「插队」后收到） */
+const interjectQueue = ref<Array<{ id: number, text: string }>>([])
+let interjectSeq = 0
+
+/** 当前是否可插队（运行中且不在等待作答；等待作答时应作为答案发送） */
+const canInterjectNow = computed(() =>
+  sessionStatus.value === 'RUNNING' && !waitingQuestion.value)
+
+const enqueueInterject = (text: string) => {
+  const value = text.trim()
+  if (!value) return
+  interjectQueue.value.push({ id: ++interjectSeq, text: value })
+  // 附件已随上传登记进会话；清掉输入区（与正常发送后的口径一致）
+  clearAttachments()
+  message.info('已加入待插话队列，点「插队」后才会发给 AI')
+}
+
+const removeInterject = (id: number) => {
+  interjectQueue.value = interjectQueue.value.filter(item => item.id !== id)
+}
+
+const flushInterject = async (item: { id: number, text: string }) => {
+  if (!props.sessionId || sending.value) return
+  if (!canInterjectNow.value) {
+    // 会话已不在运行（刚收口/等待作答）：转普通发送路径，成功才移出队列
+    const ok = await dispatchSend(item.text)
+    if (ok) removeInterject(item.id)
+    return
+  }
+  sending.value = true
+  try {
+    await sessionInterject(props.sessionId, item.text)
+    removeInterject(item.id)
+  } catch (e: any) {
+    message.error(e?.message || '插队发送失败')
+  } finally {
+    sending.value = false
+  }
+}
+
+const flushAllInterjects = async () => {
+  const snapshot = [...interjectQueue.value]
+  for (const item of snapshot) {
+    if (!interjectQueue.value.some(q => q.id === item.id)) continue
+    await flushInterject(item)
+  }
+}
+
+// 换会话即清空待插话（上一场的排队内容不带进下一场）
+watch(() => props.sessionId, () => { interjectQueue.value = [] })
+
+/** 普通发送（作答/恢复/续跑）：返回是否成功，供队列 flush 判断是否移出 */
+const dispatchSend = async (text: string): Promise<boolean> => {
+  if (!props.sessionId) return false
   sending.value = true
   try {
     if (waitingQuestion.value) {
@@ -917,11 +1023,8 @@ const onSend = async (text: string) => {
       try {
         await submitAnswer(waitingQuestion.value.id, text)
       } catch {
-        return
+        return false
       }
-    } else if (sessionStatus.value === 'RUNNING') {
-      // 运行期插话（排队/插话功能）：文本入队，模型下一轮循环头消费；GUIDANCE 事件即时上屏
-      await sessionInterject(props.sessionId, text)
     } else if (sessionStatus.value === 'PAUSED') {
       await resume(text || undefined)
     } else {
@@ -935,11 +1038,24 @@ const onSend = async (text: string) => {
       }
     }
     clearAttachments()
+    return true
   } catch (e: any) {
     message.error(e?.message || '发送失败')
+    return false
   } finally {
     sending.value = false
   }
+}
+
+// 发送后清掉已上传的待发附件（2026-11-16 口径：附件已给到模型，不再占输入区）；
+// 上传中/失败条目保留给用户处理
+const onSend = async (text: string) => {
+  if (!props.sessionId) return
+  if (canInterjectNow.value) {
+    enqueueInterject(text)
+    return
+  }
+  await dispatchSend(text)
 }
 
 const onStop = async () => {

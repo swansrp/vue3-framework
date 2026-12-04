@@ -13,6 +13,9 @@
 .bidr-agent-pane,
 .bidr-agent-conclusion,
 .bidr-agent-ask {
+  /* U173 字面加厚：项目已随包加载 Noto Sans SC（13MB 已付成本），比 Windows 雅黑同字号更饱满；
+     宿主未加载该字时回落系统中文栈，观感不变 */
+  font-family: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', '微软雅黑', sans-serif;
   --accent: #2563eb;
   --accent-light: #60a5fa;
   --accent-strong: #1d4ed8;
@@ -27,6 +30,10 @@
   --activity-mid: #ffd591;
   --radius-card: 14px;
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(37, 99, 235, 0.07);
+  /* 浮起层（U170）：卡片/输入条从环境光底上抬一层；负扩散控制光晕不糊边 */
+  --shadow-float:
+    0 1px 2px rgba(16, 24, 40, 0.05),
+    0 10px 26px -14px rgba(15, 35, 80, 0.28);
 }
 
 /* ==================== 面板骨架 ==================== */
@@ -920,6 +927,7 @@
   color: var(--text-primary, #333);
   background: var(--accent-tint, #e6f4ff);
   border-radius: 12px 12px 4px 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 20px -14px rgba(15, 35, 80, 0.26);
 }
 
 .bidr-agent-strip.is-guidance.is-info,
@@ -967,6 +975,10 @@
   border: 1px solid var(--border-subtle, #f0f0f0);
   border-radius: 8px;
   background: var(--bg-elevated, #fff);
+  /* U170 层次感：实时思考卡从环境光底上浮起一层（此前只有描边，在浅蓝底上糊成纸面） */
+  box-shadow: var(--shadow-float,
+    0 1px 2px rgba(16, 24, 40, 0.05),
+    0 10px 26px -14px rgba(15, 35, 80, 0.28));
 }
 
 .bidr-agent-live__head {
@@ -1322,41 +1334,114 @@
 }
 
 .bidr-agent-ask__option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   max-width: 100%;
-  padding: 9px 14px;
+  padding: 9px 12px 9px 10px;
   font-family: inherit;
   font-size: 13px;
   line-height: 1.6;
   text-align: left;
   color: var(--text-primary, #333);
-  background: var(--bg-elevated, #fff);
-  border: 1px solid var(--border-base, #d9d9d9);
-  border-radius: 8px;
+  background: linear-gradient(180deg, #fff 0%, #fbfdff 100%);
+  border: 1px solid var(--accent-mid, rgba(37, 99, 235, 0.2));
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 6px 18px -16px rgba(15, 35, 80, 0.3);
   cursor: pointer;
   word-break: break-word;
-  transition: border-color 0.15s, color 0.15s, background 0.15s, transform 0.15s ease-out;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s, transform 0.15s ease-out;
+}
+
+/* 序号徽章：有 key 用 key，无 key 用行序；给每个选项一个可扫读的起点 */
+.bidr-agent-ask__option-index {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--accent, #1677ff);
+  background: var(--accent-soft, rgba(22, 119, 255, 0.08));
+  border-radius: 50%;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s, color 0.15s;
+}
+
+.bidr-agent-ask__option-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bidr-agent-ask__option-label {
+  display: block;
+}
+
+/* 右侧动作暗示：悬停右移、选中变勾——让「整行可点」比纯描边更明确 */
+.bidr-agent-ask__option-arrow {
+  flex: 0 0 auto;
+  margin-left: 4px;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-tertiary, #bfbfbf);
+  transition: color 0.15s, transform 0.15s;
+}
+
+.bidr-agent-ask__option-arrow::before {
+  content: '›';
 }
 
 @media (hover: hover) {
   .bidr-agent-ask__option:hover:not(:disabled) {
-    color: var(--accent, #1677ff);
+    color: var(--text-primary, #333);
     background: var(--accent-tint, #e6f4ff);
     border-color: var(--accent, #1677ff);
+    box-shadow: 0 2px 4px rgba(16, 24, 40, 0.05), 0 10px 24px -16px rgba(15, 35, 80, 0.38);
+  }
+
+  .bidr-agent-ask__option:hover:not(:disabled) .bidr-agent-ask__option-index {
+    color: #fff;
+    background: var(--accent, #1677ff);
+  }
+
+  .bidr-agent-ask__option:hover:not(:disabled) .bidr-agent-ask__option-arrow {
+    color: var(--accent, #1677ff);
+    transform: translateX(2px);
   }
 }
 
 /* 按压反馈：作答是决策卡的核心动作，按下去要有「点中了」的确认 */
 @media (prefers-reduced-motion: no-preference) {
   .bidr-agent-ask__option:not(:disabled):active {
-    transform: scale(0.96);
+    transform: scale(0.98);
   }
 }
 
-/* 选中＝accent-soft 底＋accent 边（规格 §05 is-picked）；乐观锁定/多选同款 */
+/* 选中＝accent-soft 底＋accent 边＋实心序号＋勾（乐观锁定/多选同款） */
 .bidr-agent-ask__option.is-picked {
-  color: var(--accent, #1677ff);
+  color: var(--text-primary, #333);
   background: var(--accent-soft, rgba(22, 119, 255, 0.08));
   border-color: var(--accent, #1677ff);
+}
+
+.bidr-agent-ask__option.is-picked .bidr-agent-ask__option-index {
+  color: #fff;
+  background: var(--accent, #1677ff);
+}
+
+.bidr-agent-ask__option.is-picked .bidr-agent-ask__option-arrow {
+  color: var(--accent, #1677ff);
+}
+
+.bidr-agent-ask__option.is-picked .bidr-agent-ask__option-arrow::before {
+  content: '✓';
+  font-weight: 700;
 }
 
 .bidr-agent-ask__option:disabled {
@@ -1370,20 +1455,17 @@
   opacity: 0.72;
 }
 
+.bidr-agent-ask.is-replay .bidr-agent-ask__option-arrow {
+  display: none;
+}
+
 .bidr-agent-ask.is-replay .bidr-agent-ask__option.is-picked {
   opacity: 1;
 }
 
-/* 候选项三层解析（规格 §05）：编号 key＝行内 accent 色（tabular-nums 对齐），desc＝次行小字弱化 */
-.bidr-agent-ask__option-key {
-  margin-right: 8px;
-  color: var(--accent, #1677ff);
-  font-variant-numeric: tabular-nums;
-}
-
+/* 候选项三层解析（规格 §05）：desc＝次行小字弱化 */
 .bidr-agent-ask__option-desc {
   display: block;
-  margin-top: 2px;
   font-size: 11.5px;
   color: var(--text-secondary, #999);
 }
@@ -1466,6 +1548,67 @@
 }
 
 
+/* ==================== 待插话队列（U180：运行中先排队，点「插队」才发） ==================== */
+
+.bidr-agent-interject-queue {
+  flex-shrink: 0;
+  margin: 8px 12px 0;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px dashed var(--accent-mid, rgba(22, 119, 255, 0.2));
+  border-radius: 12px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.bidr-agent-pane.is-workbench > .bidr-agent-interject-queue {
+  width: calc(100% - 64px);
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.bidr-agent-interject-queue__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.bidr-agent-interject-queue__title {
+  color: var(--accent, #1677ff);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.bidr-agent-interject-queue__hint {
+  color: var(--text-secondary, #999);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.bidr-agent-interject-queue__head > .ant-btn {
+  margin-left: auto;
+}
+
+.bidr-agent-interject-queue__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: var(--accent-subtle, rgba(22, 119, 255, 0.04));
+  border-radius: 8px;
+}
+
+.bidr-agent-interject-queue__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--text-primary, #333);
+  font-size: 13px;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
 /* ==================== 输入区 ==================== */
 
 /* 输入容器（图3）：整块圆角边框，输入框在上、底部一排小图标按钮。
@@ -1481,7 +1624,9 @@
   -webkit-backdrop-filter: blur(10px) saturate(1.1);
   border: 1px solid rgba(37, 99, 235, 0.16);
   border-radius: var(--radius-card, 14px);
-  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(37, 99, 235, 0.07);
+  box-shadow: var(--shadow-float,
+    0 1px 2px rgba(16, 24, 40, 0.05),
+    0 10px 26px -14px rgba(15, 35, 80, 0.28));
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
@@ -1926,9 +2071,11 @@
   padding: 20px 32px;
 }
 
-/* 输入条与正文同列（860px 居中）：宽屏下不顶满两侧，与上方消息列对齐（2026-12 用户口径） */
+/* 输入条与正文同列（860px 居中）：宽屏下不顶满两侧，与上方消息列对齐（2026-12 用户口径）。
+   U170 修左右不齐：正文列在 __body 的 32px padding 内，Composer 直挂 pane——面板窄于
+   924px（预览浮层打开/窄屏）时 100% 会比正文列宽 64px；扣掉同款左右留白才真正同列 */
 .bidr-agent-pane.is-workbench > .bidr-agent-composer {
-  width: 100%;
+  width: calc(100% - 64px);
   max-width: 860px;
   margin-left: auto;
   margin-right: auto;
@@ -1954,16 +2101,20 @@
   margin-right: auto;
 }
 
-/* 正文与决策卡排版放大一档 */
-.bidr-agent-pane.is-workbench .bidr-agent-msg__text.is-md {
-  font-size: 14px;
-  line-height: 1.8;
+/* 正文排版（U173 用户「显得单薄」）：字号 14→15、字重 500、深一档墨色；
+   中文 500 在 Noto 上由浏览器合成中等厚度，比单纯换字体更稳，不引入新字体包 */
+.bidr-agent-pane.is-workbench .bidr-agent-msg__text.is-md,
+.bidr-agent-pane.is-workbench .bidr-agent-conclusion__text.is-md {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.85;
+  letter-spacing: 0.01em;
 }
 
 /* 工作台正文再提一档对比度（浅底深字，正文是主角） */
 .bidr-agent-pane.is-workbench .bidr-agent-msg__text.is-md,
 .bidr-agent-pane.is-workbench .bidr-agent-conclusion__text.is-md {
-  color: var(--text-primary, #262626);
+  color: #1f2329;
 }
 
 /* 模型正文＝裸文本（2026-11-18 用户拍板「不要框」）：去底色/边框/内边距，像正文排版一样
@@ -2001,6 +2152,15 @@
   border-radius: 12px 4px 12px 12px;
 }
 
+/* 用户短句气泡排版（U179）：15px/1.85 是长文阅读档，套在两三行短消息上会显得行距散——
+   气泡内单独收一档：14px/1.6、常规字重、零字距，时间戳贴近正文 */
+.bidr-agent-pane.is-workbench .bidr-agent-msg.is-user .bidr-agent-msg__text.is-md {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: 0;
+}
+
 /* 过程折叠卡在工作台的呼吸感 */
 .bidr-agent-pane.is-workbench .bidr-agent-proc__head {
   padding: 4px 0;
@@ -2033,18 +2193,21 @@
   gap: 18px;
 }
 
-.bidr-agent-pane.is-workbench .bidr-agent-conclusion__text.is-md {
-  font-size: 14px;
-  line-height: 1.8;
-}
-
 .bidr-agent-pane.is-workbench .bidr-agent-question {
+  /* 与正文列/Composer 同宽（U170）：窄面板下不越过 __body 的 32px 左右留白 */
+  width: calc(100% - 64px);
+  max-width: 860px;
+  margin-left: auto;
+  margin-right: auto;
   padding: 12px 20px;
 }
 
-/* 结论卡工作台形态：内边距随内容列放松一档（与决策卡同拍） */
+/* 结论卡工作台形态：内边距随内容列放松一档（与决策卡同拍）＋浮起层（U170 层次感） */
 .bidr-agent-pane.is-workbench .bidr-agent-conclusion {
   padding: 14px 20px;
+  box-shadow: var(--shadow-float,
+    0 1px 2px rgba(16, 24, 40, 0.05),
+    0 10px 26px -14px rgba(15, 35, 80, 0.28));
 }
 
 .bidr-agent-pane.is-workbench .bidr-agent-live {

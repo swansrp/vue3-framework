@@ -22,6 +22,7 @@ import { message as antMessage } from 'ant-design-vue'
 import { computed, ref } from 'vue'
 
 import { AGENT_CAPABILITY, type AttachmentItem } from './types'
+import { useAgentModel } from './useAgentModel'
 
 import {
   deleteConversation,
@@ -40,7 +41,6 @@ import {
   sessionUpload,
   type AgentFileParseView
 } from '@/framework/apis/agent'
-import { useAgentModel } from './useAgentModel'
 
 /** 历史问答条目（list 视图字段映射；详情 ext.sessionId 才是会话句柄，本列表不携带） */
 export interface ConversationItem {

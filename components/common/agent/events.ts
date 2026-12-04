@@ -16,9 +16,9 @@
  * 注意：本文件自持一份映射，不 import 旧对话组件的事件适配器（旧件是另一套视图模型
  * AssistantView，两模块无耦合）。
  */
+import { fmtDuration } from './fmt'
 import { FRAMEWORK_TOOL_DIGEST_FIELDS, FRAMEWORK_TOOL_LABELS } from './labels'
 import { isNoiseLogLine } from './processLines'
-import { fmtDuration } from './fmt'
 import type {
   AgentArtifact,
   AgentEventFrame,
