@@ -324,6 +324,7 @@
               :data-source="dataSource"
               :loading="config.loading"
               :pagination="false"
+              :get-popup-container="popupContainer"
               :range-selection="false"
               :row-expandable="props.rowExpandable || allTextAreaColumnsNotEmpty"
               :expand-icon="customExpandIcon"
@@ -1090,6 +1091,8 @@ const props = withDefaults(defineProps<{
     filterPanelPosition?: 'top' | 'left'
     /** 筛选面板展开态覆盖: 用户本地偏好优先级更高 */
     filterPanelExpanded?: boolean
+    /** s-table 弹层容器（表头筛选等用）：弹窗/缩放容器内需传 body 级固定层，否则弹层被裁/错位 */
+    popupContainer?: Function
   }>(),
   {
     baseDomain: '/' + name,
