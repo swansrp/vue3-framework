@@ -1562,7 +1562,7 @@
 }
 
 .bidr-agent-pane.is-workbench > .bidr-agent-interject-queue {
-  width: calc(100% - 64px);
+  width: calc(100% - 64px - var(--agent-body-gutters, 0px));
   max-width: 860px;
   margin-left: auto;
   margin-right: auto;
@@ -2069,13 +2069,17 @@
 .bidr-agent-pane.is-workbench .bidr-agent-pane__body {
   gap: 14px;
   padding: 20px 32px;
+  /* U181：滚动条只在右侧占位会把正文列中心向左推，而 Composer 挂在 pane 上按 pane 居中
+     ⇒ 两框左缘差 ~10px。滚动槽双边预留，正文列与 Composer 共用同一中心线。 */
+  scrollbar-gutter: stable both-edges;
 }
 
 /* 输入条与正文同列（860px 居中）：宽屏下不顶满两侧，与上方消息列对齐（2026-12 用户口径）。
    U170 修左右不齐：正文列在 __body 的 32px padding 内，Composer 直挂 pane——面板窄于
    924px（预览浮层打开/窄屏）时 100% 会比正文列宽 64px；扣掉同款左右留白才真正同列 */
 .bidr-agent-pane.is-workbench > .bidr-agent-composer {
-  width: calc(100% - 64px);
+  /* U181：再扣掉正文滚动槽（--agent-body-gutters，JS 实测）——与 body 正文列严格同宽同中心 */
+  width: calc(100% - 64px - var(--agent-body-gutters, 0px));
   max-width: 860px;
   margin-left: auto;
   margin-right: auto;
@@ -2194,8 +2198,8 @@
 }
 
 .bidr-agent-pane.is-workbench .bidr-agent-question {
-  /* 与正文列/Composer 同宽（U170）：窄面板下不越过 __body 的 32px 左右留白 */
-  width: calc(100% - 64px);
+  /* 与正文列/Composer 同宽（U170/U181）：扣掉 body 左右留白与滚动槽 */
+  width: calc(100% - 64px - var(--agent-body-gutters, 0px));
   max-width: 860px;
   margin-left: auto;
   margin-right: auto;

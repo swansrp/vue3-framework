@@ -1183,16 +1183,40 @@ const onWindowDragLeave = (e: DragEvent) => {
 
 const paneDragActive = computed(() => paneDropAllowed() && paneDragDepth.value > 0)
 
+/**
+ * 正文滚动槽宽度（U181）：workbench 的 body 用 scrollbar-gutter: stable both-edges，
+ * 正文列比 pane 窄 2×槽宽；Composer/决策卡直挂 pane，必须扣掉同一槽宽才能与
+ * 「正在思考」等正文卡左右边缘严格对齐。槽宽由实测得出（不同浏览器/缩放不同），
+ * 通过 CSS 变量交给样式层；body 尺寸变化（出/收滚动条、预览浮层开合）自动重算。
+ */
+let bodyGutterObserver: ResizeObserver | null = null
+
+const syncBodyGutters = () => {
+  const pane = paneRef.value
+  const body = bodyRef.value
+  if (!pane || !body) return
+  const gutters = Math.max(0, body.offsetWidth - body.clientWidth)
+  pane.style.setProperty('--agent-body-gutters', `${gutters}px`)
+}
+
 onMounted(() => {
   window.addEventListener('dragend', onWindowDragEnd)
   window.addEventListener('drop', onWindowDragEnd)
   window.addEventListener('dragleave', onWindowDragLeave)
+  syncBodyGutters()
+  if (typeof ResizeObserver !== 'undefined') {
+    bodyGutterObserver = new ResizeObserver(syncBodyGutters)
+    if (paneRef.value) bodyGutterObserver.observe(paneRef.value)
+    if (bodyRef.value) bodyGutterObserver.observe(bodyRef.value)
+  }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('dragend', onWindowDragEnd)
   window.removeEventListener('drop', onWindowDragEnd)
   window.removeEventListener('dragleave', onWindowDragLeave)
+  bodyGutterObserver?.disconnect()
+  bodyGutterObserver = null
 })
 
 // ==================== 轮询失败手动刷新 ====================
