@@ -162,8 +162,9 @@ onBeforeUnmount(() => {
 .ntf-bell__btn {
   border: 0;
   background: transparent;
-  /* 顶栏图标色随主题令牌（浅色顶栏上写死 #fff 会与背景同色＝隐形） */
-  color: var(--header-icon-color, #646a73);
+  /* 铃铛用主题主色调（U201 反馈：--accent 全主题族跟随 data-theme，oceanBlue=#1a63a8；
+     回落链保留原顶栏图标色，防未定义 --accent 的宿主掉灰） */
+  color: var(--accent, var(--header-icon-color, #646a73));
   cursor: pointer;
   padding: 4px;
   display: inline-flex;
@@ -171,8 +172,8 @@ onBeforeUnmount(() => {
   border-radius: 6px;
 
   &:hover {
-    color: var(--header-btn-hover-color, var(--header-icon-color, #646a73));
-    background: var(--header-btn-hover-bg, transparent);
+    color: var(--accent-light, var(--accent, var(--header-icon-color, #646a73)));
+    background: var(--accent-soft, var(--header-btn-hover-bg, transparent));
   }
 }
 
