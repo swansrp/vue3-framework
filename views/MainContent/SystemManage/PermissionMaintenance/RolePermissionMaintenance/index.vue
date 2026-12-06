@@ -1,5 +1,5 @@
 <template>
-  <div style="height: calc(100% - 66px); display: flex; flex-direction: column;">
+  <div style="height: calc(100% - 34px); display: flex; flex-direction: column;">
     <div class="app-scope-bar">
       <AppScopeSelect />
     </div>
