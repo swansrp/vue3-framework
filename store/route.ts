@@ -32,7 +32,8 @@ export const getComponent = (component: string) => {
  * 叶子节点（无 children）的 component 在本地解析不到＝墨枢配了前端不存在的页面＝死路由，
  * 剪除＋告警；目录节点无 component 无死路由风险不参与——健康叶子不再被「父目录不在声明」
  * 连坐剪除（旧闸的病灶）。剪后变空的目录连带剪除（空目录无落点）。menuType=3 按钮节点
- * 不参与（buttonMap 数据源，无页面）。
+ * 不参与（buttonMap 数据源，无页面）；外链节点（isFrame=1）不参与——叶子外链无 component
+ * 是合法形态（URL 直开不走路由，2026-12-08 seed isFrame 键配套）。
  */
 const pruneGhostNodes = (nodes: any[]): any[] => {
   const kept: any[] = []
@@ -42,7 +43,9 @@ const pruneGhostNodes = (nodes: any[]): any[] => {
       continue
     }
     const children = pruneGhostNodes(node.children || [])
-    if (children.length === 0 && (!node.component || !getComponent(node.component))) {
+    // 外链节点（isFrame=1，U136-g 语义）无 component 是合法形态：叶子外链＝URL 直开新页签
+    // （不走路由），子系统形态顶级＝子页照常渲染——都不按幽灵页剪除
+    if (children.length === 0 && !node.isFrame && (!node.component || !getComponent(node.component))) {
       console.warn(`菜单幽灵页剪除(组件不可解析): title=${node.title} path=${node.path} component=${node.component || '(空)'}`)
       continue
     }

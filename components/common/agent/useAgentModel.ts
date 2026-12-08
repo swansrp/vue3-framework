@@ -10,7 +10,7 @@
  * {@link UseAgentModelReturn#applyToPayload} 追加框架自有键 `modelName`（业务键空间不受影响）。
  */
 import { message as antMessage } from 'ant-design-vue'
-import { computed, ref } from 'vue'
+import { Ref, ComputedRef, computed, ref } from 'vue'
 
 import { getAgentModelInfo, sessionResume, sessionStatus } from '@/framework/apis/agent'
 
@@ -29,14 +29,14 @@ export interface UseAgentModelOptions {
 }
 
 export interface UseAgentModelReturn {
-  /** 原始模型信息（含候选清单） */
-  modelInfo: { value: AgentModelInfo }
+  /** 原始模型信息（含候选清单）。Ref 壳口径：宿主经 reactive() 消费自动解包为裸值 */
+  modelInfo: Ref<AgentModelInfo>
   /** 用户选定模型（未选＝undefined） */
-  selectedModel: { value: string | undefined }
+  selectedModel: Ref<string | undefined>
   /** 生效模型名（Composer/AgentPane 展示与切换入口文案数据源） */
-  effectiveModel: { value: string }
+  effectiveModel: ComputedRef<string>
   /** 候选模型名（空＝切换入口不渲染，纯展示小字） */
-  modelNames: { value: string[] }
+  modelNames: ComputedRef<string[]>
   /** 拉取模型信息（失败静默清空＝入口不渲染，不弹错） */
   loadModelInfo: () => Promise<void>
   /** 点选候选模型：地面态记选；会话态 RUNNING 记选＋提示，否则 resume 即时生效 */
