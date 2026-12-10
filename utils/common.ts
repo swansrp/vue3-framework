@@ -456,6 +456,15 @@ const normalizeNameSeparators = (text: string): string =>
   (text || '').replace(/[^一-鿿A-Za-z0-9·,]+/g, ',').replace(/,{2,}/g, ',').replace(/^,+|,+$/g, '')
 
 
+// document.title 的环境前缀口径（App.vue 与 navigationFramework 同款：非生产要能在标题栏看出环境）
+const getEnvTitlePrefix = (): string => {
+  const { MODE } = import.meta.env
+  if (MODE === 'development') return '测试--'
+  if (MODE === 'pre') return '预生产--'
+  return ''
+}
+
+
 export {
   localStorageMethods,
   isEmpty,
@@ -487,6 +496,7 @@ export {
   resolveDynamicVariable,
   resolveConditionVariables,
   normalizeNameSeparators,
+  getEnvTitlePrefix,
   monthStartBoundary,
   monthEndBoundary,
   monthRangeToDatetime
