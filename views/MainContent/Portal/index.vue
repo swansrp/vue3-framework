@@ -1,6 +1,7 @@
 <template>
   <portal
     :action-width="0"
+    :show-search-tags="true"
     :table-id="tableId"
   />
 </template>
