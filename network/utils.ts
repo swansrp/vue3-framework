@@ -16,7 +16,12 @@ export type ParseQueryOptions = {
 
 const normalizeSearch = (url?: string): string => {
   if (url) {
-    if (url.indexOf('?') === -1) return ''
+    if (url.indexOf('?') === -1) {
+      // 菜单「路由参数」(ac_menu.query) 惯用裸查询串（tabs=a:b,c:d，不带前导 ?）；
+      // 旧行为无 ? 即返回空 ⇒ 这类菜单的 query 全被静默丢弃。整串以 key= 开头才按查询串认，
+      // 带 / 或 :// 的普通 URL 仍返回空（与旧行为一致）
+      return /^[^/?#&]+=/.test(url) ? url : ''
+    }
     const rawSearch = url.substring(url.indexOf('?') + 1).split('#')[0]
     return rawSearch.replace(/\?/g, '&')
   }

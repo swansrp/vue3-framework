@@ -11,8 +11,11 @@
 <script lang="ts" setup>
 import * as Icons from '@ant-design/icons-vue'
 
+import { LocationQueryRaw } from 'vue-router'
+
 import { NavListType } from '../type'
 
+import { getQueryObject } from '@/framework/network/utils'
 import router from '@/framework/router'
 import pinia from '@/framework/store'
 import { useNavigationStore } from '@/framework/store/navigation'
@@ -116,18 +119,26 @@ const getFirstLeafPath = (topPath: string): string => {
   return pathArray.join('/')
 }
 
+// 菜单「路由参数」→ 路由 query（口径与 LeftNav 各腿一致）：未配参数的菜单解析为 {}，行为不变
+const menuQuery = (fullPath: string): LocationQueryRaw => {
+  const queryStr = routeStore.dynamicRouteMap[fullPath]?.query
+  return (queryStr ? getQueryObject(queryStr) : {}) as LocationQueryRaw
+}
+
 const clickNav = (path: any, children: any) => {
   let child = children[0] || {}
   while (isNotEmpty(child.children)) {
     child = child.children[0]
   }
   if (path.split('/').length === 1 && isNotEmpty(child)) {
+    const leafPath = String(child.path || '')
+    const query = menuQuery(leafPath)
     if (routeStore.routePathIsFrameMap[path]) {
       // 顶层外链(子系统)菜单：新页签落地到第一个子页面
-      const routeUrl = router.resolve({ path: `/${ child.path }` })
+      const routeUrl = router.resolve({ path: `/${ leafPath }`, query })
       window.open(routeUrl.href, '_blank')
     } else {
-      router.push(`/${ child.path }`)
+      router.push({ path: `/${ leafPath }`, query })
     }
   }
 }
@@ -164,18 +175,19 @@ const selectNav = (obj: any) => {
     } else {
       // 顶层外链(子系统)菜单：新页签落地到其第一个子页面；叶子外链仍打开自身
       const targetPath = selectedKey.includes('/') ? fullPath : `/${ getFirstLeafPath(fullPathForFrame) }`
-      const routeUrl = router.resolve({ path: targetPath })
+      const routeUrl = router.resolve({ path: targetPath, query: menuQuery(targetPath.substring(1)) })
       window.open(routeUrl.href, '_blank')
     }
   } else {
     // 所属顶层菜单为外链(子系统)：其下拉子项在新页签直达对应页面，原页签状态不动
     const topSegment = selectedKey.split('/')[0]
+    const query = menuQuery(fullPathForFrame)
     if (routeStore.routePathIsFrameMap[topSegment]) {
-      const routeUrl = router.resolve({ path: fullPath })
+      const routeUrl = router.resolve({ path: fullPath, query })
       window.open(routeUrl.href, '_blank')
     } else {
       // 普通导航：只负责跳转，状态由路由守卫同步
-      router.push(fullPath)
+      router.push({ path: fullPath, query })
     }
   }
 }
