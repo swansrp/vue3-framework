@@ -3839,6 +3839,18 @@ defineExpose({
   width: max-content !important;
 }
 
+// 表头/表体竖线对齐通病·浅色同款（2026-12-10）：dark.css 给 .dark-content-layout 的两条几何规则
+// 此前只覆盖深色族，浅色 Portal 表格同病——这里对全部 Portal 表格补齐（深色重复无害）：
+// ① 表体纵向滚动条实宽钉 15px：库按 +15px 预留表体窗，Win 流式滚动条实宽约 8px ⇒ 表体比表头宽数 px，
+//    满滚动时竖线剪切错位；② 表头格 overflow:hidden 裁掉列宽手柄右伸出界的半截（撑大表头 scrollWidth）。
+.portal-table-space .surely-table-body-viewport-container::-webkit-scrollbar {
+  width: 15px;
+}
+
+.portal-table-space .surely-table-header-cell {
+  overflow: hidden;
+}
+
 .surely-table-wrapper {
   // 包装容器也需要设置变量，因为 footer/title 与 .surely-table 同级
   --surely-table-bg: var(--bg-elevated);
