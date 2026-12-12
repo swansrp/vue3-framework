@@ -436,13 +436,13 @@ const findChainByKey = (root: any, targetKey: any): any[] | null => {
 }
 
 /** 统一侧栏条目点击：任意顶级模块直达其下任意叶子（与 selectLeftNav 的全路径拼接
-    同构，但不限于当前激活顶级）；外链叶子（isFrame）保持 selectLeftNav 的开新窗口径 */
+    同构，但不限于当前激活顶级）；外链叶子（isFrame）只开新页签、不改写本页导航状态
+    ——外链是旁路动作，本页 activeTopNav/选中项保持不动（2026-12-12 用户回退「外链点击
+    后 leftNav 跟着切换」，此前状态改写在外链分支之前无条件执行） */
 const navigateTo = (top: any, leaf: any) => {
   const chain = findChainByKey(top, leaf.key ?? leaf.path)
   if (!chain) return
-  navigationStore.setActiveTopNav(top.path)
   const last = chain[chain.length - 1]
-  navigationStore.activeLeftNavKey = String(last.key ?? last.path)
   const fullPath = `/${chain.map((n) => n.path).join('/')}`
   const queryStr = leaf.query || ''
   const query = (queryStr ? getQueryObject(queryStr) : {}) as LocationQueryRaw
@@ -456,6 +456,8 @@ const navigateTo = (top: any, leaf: any) => {
       window.open(router.resolve({ path: fullPath, query }).href, '_blank')
     }
   } else {
+    navigationStore.setActiveTopNav(top.path)
+    navigationStore.activeLeftNavKey = String(last.key ?? last.path)
     router.push({ path: fullPath, query })
   }
 }
