@@ -1,7 +1,7 @@
 <template>
   <div
     ref="root"
-    class="root"
+    :class="['root', { 'root-fit-height': props.heightBias != null }]"
     v-bind="$attrs"
   >
     <a-layout v-if="isTreeMode || isListMode || isGridMode">
@@ -1198,7 +1198,10 @@ const getTableWidth = () => {
 }
 const getTableHeight = () => {
   if (tableHeight.value == undefined) return AUTO
-  return tableHeight.value < 350 ? 350 : tableHeight.value
+  // 显式传 heightBias＝几何实测模式：表体按容器实高收敛，矮窗口下也要放得下（否则分页器被裁）；
+  // 固定扣减模式仍保 350 下限，避免 root 高度未知时表体塌成一条
+  const floor = props.heightBias != null ? 120 : 350
+  return tableHeight.value < floor ? floor : tableHeight.value
 }
 const updateTableWidthAndHeight = () => {
   console.debug('updateTableWidthAndHeight')
@@ -3512,6 +3515,12 @@ defineExpose({
 :deep(.surely-table-body-viewport-container) {
   min-height: 350px !important;
   background: var(--bg-elevated);
+}
+
+// 几何实测模式(显式传 heightBias)：表体高度由 fitTableHeightToRoot 按容器实高给出，
+// 不能再被 350 下限顶出容器，否则矮窗口下分页器被裁
+.root-fit-height :deep(.surely-table-body-viewport-container) {
+  min-height: 0 !important;
 }
 
 :deep(.surely-table-cell > .surely-table-cell-edit-wrapper > .surely-table-cell-edit-inner) {

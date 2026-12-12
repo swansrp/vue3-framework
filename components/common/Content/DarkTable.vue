@@ -44,6 +44,7 @@
               :data="data"
               :default-sort-column="defaultSortColumn"
               :download-file-name="getDownloadFileName"
+              :height-bias="heightBias"
               :page-size="50"
               :select-column-condition="selectColumnCondition"
               :show-loading="showLoading"
@@ -128,6 +129,8 @@ const props = withDefaults(
     tableMode?: 'portal' | 'pivot'
     /** 透视报表配置(tableMode=pivot 时必传) */
     portalTableConfig?: PortalTableVO
+    /** 传给 Portal 的高度扣减基准；传值即启用 Portal 的几何实测表高(外壳已是容器实高，不会自反馈) */
+    heightBias?: number
   }>(),
   {
     width: 260,
@@ -143,10 +146,11 @@ const props = withDefaults(
     computedColumns: undefined,
     sidePlain: false,
     tableMode: 'portal',
-    portalTableConfig: undefined
+    portalTableConfig: undefined,
+    heightBias: 225
   }
 )
-const { tableId, width, baseDomain, condition, advance, selectColumnCondition, showLoading, data, computedColumns } = toRefs(props)
+const { tableId, width, baseDomain, condition, advance, selectColumnCondition, showLoading, data, computedColumns, heightBias } = toRefs(props)
 const currentPage: Ref<number> = ref(1)
 const emit = defineEmits(['config-loaded'])
 const advanceCondition = computed(() => {
@@ -162,7 +166,7 @@ onMounted(() => {
 <style lang="less" scoped>
 /* DarkTable 组件封装样式 */
 .desc-wrapper {
-  height: calc(100vh - 40px);
+  height: 100%;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -199,11 +203,29 @@ onMounted(() => {
   width: 100%;
 }
 
-/* 确保侧边栏显示 */
-:deep(.side-wrapper) {
-  height: 100%;
+/* 整页壳高度链：外壳只做「按容器实高分配」，滚动语义只留给左侧筛选区与表格自身。
+   旧链是 100vh/850px 硬编码（dark.css 把 .ant-layout 钉 100vh、.dialog-info 写死 850px），
+   在嵌入态/带顶栏态都会溢出，逐层冒出多条竖滚动条；这里统一改成百分比 + flex 链。
+   前缀 .body 提一级特异性，压过 dark.css 的 :deep(.ant-layout) 与 ContentLayout 的同名规则。 */
+.body :deep(.dark-content-layout) {
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+/* 确保侧边栏显示；高度扣掉 dark.css 的上下 5px 外边距，否则侧栏比容器高 10px 又冒一条 */
+.body :deep(.side-wrapper) {
+  height: calc(100% - 10px);
   visibility: visible !important;
   display: block !important;
+}
+
+.body :deep(.content-panel) {
+  overflow: hidden !important;
+}
+
+/* dark.css 给 .portal-table-space 加了 margin:8px，撞上 Portal 的 width:100% → 右侧溢出 8px 出横向条 */
+.body :deep(.portal-table-space) {
+  margin: 0 !important;
 }
 
 .outer-wrap {
@@ -235,9 +257,12 @@ onMounted(() => {
 .dark-dialog {
   background: url("imgs/dialog-bg.png") no-repeat center center;
   width: 100%;
-  height: calc(100vh - 20px);
+  height: 100%;
   background-size: 100% 100%;
   margin-left: -3px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 
   .title {
     line-height: 35px;
@@ -246,6 +271,7 @@ onMounted(() => {
     font-weight: 700;
     width: 100%;
     height: 60px;
+    flex: none;
     box-sizing: border-box;
     display: flex;
     justify-content: center;
@@ -255,9 +281,13 @@ onMounted(() => {
   .dialog-info {
     position: relative;
     width: 98%;
-    height: 850px;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
     margin: 5px auto;
     transform: translateY(-20px);
+    // 链上高度已按容器实高取齐，表格由 Portal 几何实测收敛，正常不出现滚动条；
+    // 仍留 auto 兜底：万一内容超出（如 Portal 配置预览把滚动交给本层），宁滚不裁
     overflow: auto;
     
     // 强制覆盖表格行背景颜色

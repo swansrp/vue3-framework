@@ -853,6 +853,7 @@ onMounted(() => {
               :advance-condition="tabAdvanceCondition[entry.key]"
               :column-filter="makeColumnFilter(entry.config)"
               :default-sort-column="parseDefaultSort(entry.config.defaultSort)"
+              :height-bias="225"
               :hide-export="entry.config.downloadAble === '0'"
               :page-size="50"
               :table-id="entry.portalName"
