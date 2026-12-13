@@ -2,6 +2,7 @@
   <portal
     :default-sort-column="[{property:'displayOrder', type:1}]"
     table-id="SysPortalAssociate"
+    hide-admin-jump
   />
 </template>
 

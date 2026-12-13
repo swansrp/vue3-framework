@@ -271,6 +271,13 @@
               </template>
             </a-dropdown>
           </template>
+          <!-- 运行态 → 配置页快捷入口(小齿轮, 固定最右; 权限=配置页菜单可见; portalConfig 直传场景 tableId 非真实 portal 不显示) -->
+          <template #right-btns-end>
+            <portal-admin-jump
+              v-if="!props.hideAdminJump && props.tableId && !props.portalConfig"
+              :portal-name="props.tableId"
+            />
+          </template>
         </portal-button-action>
         <!-- endregion -->
         <!-- region 筛选面板（顶部模式：嵌在 button 区下方的横条；左侧模式见下方左右布局） -->
@@ -896,6 +903,7 @@ import { getPortalConfig } from '@/framework/apis/portal/config'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
 import { getRelation } from '@/framework/components/common/AdvancedSearch/funs'
 import { ConditionType } from '@/framework/components/common/AdvancedSearch/type'
+import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { PortalBindType } from '@/framework/components/common/Portal/bind/type'
 import {
   actionColumn,
@@ -1093,6 +1101,8 @@ const props = withDefaults(defineProps<{
     filterPanelExpanded?: boolean
     /** s-table 弹层容器（表头筛选等用）：弹窗/缩放容器内需传 body 级固定层，否则弹层被裁/错位 */
     popupContainer?: Function
+    /** 隐藏「配置」快捷入口(运行态→配置页): 外壳已提供入口/配置预览/钻取抽屉等内嵌场景使用 */
+    hideAdminJump?: boolean
   }>(),
   {
     baseDomain: '/' + name,
@@ -1161,7 +1171,8 @@ const props = withDefaults(defineProps<{
     // 🔴 布尔 prop 不传时 Vue 会置 false（布尔 casting），必须显式默认 undefined，
     // 否则「未传即用配置」的三态覆盖逻辑会永远拿到 false 而忽略后端配置
     showFilterPanel: undefined as unknown as boolean,
-    filterPanelExpanded: undefined as unknown as boolean
+    filterPanelExpanded: undefined as unknown as boolean,
+    hideAdminJump: false
   })
 const emit = defineEmits<{
   (e: 'configLoaded', config: any, columnArray: any, columns: any, bindTabs: any): void

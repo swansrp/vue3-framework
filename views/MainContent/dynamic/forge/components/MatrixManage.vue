@@ -584,6 +584,22 @@ const getStatusColor = (status?: string) => {
   return map[status || '0'] || 'default'
 }
 
+// 运行态页「矩阵配置」跳转: 用表名过滤定位并选中目标矩阵(父级已同步 currentMatrix)
+const applyPreselect = async (record: MatrixInfo) => {
+  if (!record?.id) {
+    return
+  }
+  searchText.value = record.tableName || ''
+  pagination.current = 1
+  await loadData()
+  const row = dataSource.value.find(item => String(item.id) === String(record.id))
+  if (row) {
+    selectedRowKeys.value = [String(row.id)]
+    emit('select', row)
+  }
+}
+defineExpose({ applyPreselect })
+
 onMounted(() => {
   loadData()
 })

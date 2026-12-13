@@ -8,7 +8,10 @@
         key="matrix"
         tab="矩阵管理"
       >
-        <MatrixManage @select="handleSelectMatrix" />
+        <MatrixManage
+          ref="matrixManageRef"
+          @select="handleSelectMatrix"
+        />
       </a-tab-pane>
       <a-tab-pane
         key="portal"
@@ -28,16 +31,43 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import MatrixManage from './components/MatrixManage.vue'
 import type { MatrixInfo } from './types'
 import { refreshPortalForMatrix, generatePortalForMatrix } from '../apis/portalGenerateController'
+import { sysMatrixQueryById } from '../apis/sysMatrixPortalController'
 
+import { getUrlParam } from '@/framework/network/utils'
 import PortalConfig from '@/framework/views/MainContent/PortalConfig/index.vue'
 
+const route = useRoute()
 const activeTab = ref('matrix')
 const currentMatrix = ref<MatrixInfo | null>(null)
+const matrixManageRef = ref()
+
+// URL 预选: ?matrix=<matrixId>，供运行态报表页「矩阵配置」跳转
+const applyUrlMatrix = async () => {
+  const raw = getUrlParam<string>('matrix')
+  if (!raw) {
+    return
+  }
+  if (currentMatrix.value && String(currentMatrix.value.id) === String(raw)) {
+    return
+  }
+  try {
+    const res = await sysMatrixQueryById({ id: String(raw) }, false, false, false)
+    const record = res?.payload
+    if (!record?.id) {
+      return
+    }
+    currentMatrix.value = record
+    matrixManageRef.value?.applyPreselect?.(record)
+  } catch (e) {
+    console.error('定位矩阵失败:', e)
+  }
+}
 
 const handleSelectMatrix = (matrix: MatrixInfo | null) => {
   currentMatrix.value = matrix
@@ -71,6 +101,16 @@ const handleGeneratePortal = (params: { portalName: string, displayName: string,
     matrixId: params.referenceId
   })
 }
+
+onMounted(applyUrlMatrix)
+
+// keep-alive 下二次跳转不会重跑 onMounted: 参数变化时再定位一次
+watch(
+  () => route.query.matrix,
+  () => {
+    applyUrlMatrix()
+  }
+)
 </script>
 
 <style scoped lang="less">

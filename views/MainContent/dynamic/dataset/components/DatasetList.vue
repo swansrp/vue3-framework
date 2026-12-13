@@ -259,6 +259,13 @@ const isExpanded = (pathKey: string) => !!expanded[pathKey] || !!searchText.valu
 const toggleGroup = (pathKey: string) => {
   expanded[pathKey] = !expanded[pathKey]
 }
+
+defineExpose({
+  /** 外部跳转定位: 用关键字过滤列表(搜索态强制展开目录，保证目标项可见) */
+  filterTo: (keyword: string) => {
+    searchText.value = keyword || ''
+  }
+})
 </script>
 
 <style scoped lang="less">

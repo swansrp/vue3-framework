@@ -6,6 +6,7 @@
       :class="{ collapsed: leftCollapsed }"
     >
       <DatasetList
+        ref="datasetListRef"
         :list="datasetList"
         :selected-id="currentDataset?.id"
         :loading="listLoading"
@@ -95,6 +96,7 @@ import { DoubleLeftOutlined, DoubleRightOutlined, PlusOutlined } from '@ant-desi
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import { h, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import ColumnConfig from './components/ColumnConfig.vue'
 import DatasetList from './components/DatasetList.vue'
@@ -104,9 +106,12 @@ import { getConfig, getSql, parseSqlAndSave } from '../apis/datasetConfigControl
 import { refreshPortalForDataset, generatePortalForDataset } from '../apis/portalGenerateController'
 import { sysDatasetGeneralSelect, sysDatasetDeleteItem } from '../apis/sysDatasetPortalController'
 
+import { getUrlParam } from '@/framework/network/utils'
 import PortalConfig from '@/framework/views/MainContent/PortalConfig/index.vue'
 
+const route = useRoute()
 const datasetList = ref<DatasetInfo[]>([])
+const datasetListRef = ref()
 const listLoading = ref(false)
 const currentDataset = ref<DatasetInfo | null>(null)
 const createMode = ref(false)
@@ -154,6 +159,21 @@ const handleSelect = (dataset: DatasetInfo) => {
   currentDataset.value = dataset
   // 新建态下列配置/Portal不可用，避免停留在禁用tab
   if (!dataset) activeTab.value = 'sql'
+}
+
+// URL 预选: ?dataset=<dataset id>(兼容 datasetName)，供运行态报表页「数据集配置」跳转
+const applyUrlSelection = () => {
+  const raw = getUrlParam<string>('dataset')
+  if (!raw) {
+    return
+  }
+  const hit = datasetList.value.find(item => String(item.id) === String(raw) || item.datasetName === raw)
+  if (!hit) {
+    return
+  }
+  handleSelect(hit)
+  // 左侧列表用搜索态强制展开目录，保证目标项可见
+  datasetListRef.value?.filterTo?.(hit.datasetName || '')
 }
 
 const handleCreate = () => {
@@ -308,8 +328,18 @@ const handleImportDataset = async (payload: { fileName: string, text: string }) 
 }
 
 onMounted(() => {
-  loadList()
+  loadList().then(applyUrlSelection)
 })
+
+// keep-alive 下二次跳转不会重跑 onMounted: 参数变化时再定位一次(列表就绪后)
+watch(
+  () => route.query.dataset,
+  () => {
+    if (datasetList.value.length) {
+      applyUrlSelection()
+    }
+  }
+)
 </script>
 
 <style scoped lang="less">

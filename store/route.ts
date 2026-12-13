@@ -18,13 +18,32 @@ const isSystemManageTop = (node: any): boolean => {
   return node?.path === SYSTEM_MANAGE_MENU_PATH || title === SYSTEM_MANAGE_MENU_TITLE
 }
 
-export const getComponent = (component: string) => {
-  const modules = import.meta.glob('@/**/*.vue')
+const viewModules = import.meta.glob('@/**/*.vue')
+
+/**
+ * 菜单 component 值 → import.meta.glob 模块键('/src...vue' 形态)；解析不到返回空串。
+ * getComponent 与「按组件反查菜单」类功能(如运行态页跳配置页)共用同一套解析口径。
+ */
+export const resolveComponentKey = (component?: string): string => {
+  if (!component) {
+    return ''
+  }
   if (component.endsWith('.vue')) {
-    return modules[`/src${component}`]
+    return viewModules[`/src${component}`] ? `/src${component}` : ''
   }
   // 兼容两类菜单 component 值: 以 /index 结尾的值直接拼 .vue(如 Portal/index → Portal/index.vue), 其余拼 /index.vue(如 Portal/dict → dict/index.vue)
-  return modules[`/src${component}.vue`] || modules[`/src${component}/index.vue`]
+  if (viewModules[`/src${component}.vue`]) {
+    return `/src${component}.vue`
+  }
+  if (viewModules[`/src${component}/index.vue`]) {
+    return `/src${component}/index.vue`
+  }
+  return ''
+}
+
+export const getComponent = (component: string) => {
+  const key = resolveComponentKey(component)
+  return key ? viewModules[key] : undefined
 }
 
 /**
@@ -146,6 +165,8 @@ export const useRouteStore = defineStore('routeStore', {
             parentTitlePathArray.push(node.title)
             setField(routePath2RouteTitlePathMap, parentPathArray.join('/'), parentTitlePathArray.join('/'))
             setField(routePathIsFrameMap, parentPathArray.join('/'), !!+node.isFrame)
+            // component 随后会被替换成 loader，保留菜单原始配置串供反查(运行态页跳配置页等)
+            node.componentPath = typeof node.component === 'string' ? node.component : ''
             const rawLoader = getComponent(node.component)
             if (rawLoader) {
               // keep-alive include 按组件名匹配、组件名默认取文件名，大量 index.vue 会让

@@ -266,6 +266,8 @@ const props = defineProps<{
   portalName?: string;
   portalConfig?: any;
   columns?: any[];
+  /** 打开时默认选中的报表编码(运行态透视页「报表配置」直达用) */
+  initialTableCode?: string;
 }>()
 
 const emit = defineEmits<{
@@ -367,11 +369,14 @@ watch(
   { immediate: true }
 )
 
+// 打开瞬间捕获一次初始报表编码(父级随后会清空该 prop, 避免后续手动打开弹窗被粘住)
+const pendingTableCode = ref('')
 watch(
   () => props.modelValue,
   (newVal) => {
     visible.value = newVal
     if (newVal) {
+      pendingTableCode.value = props.initialTableCode || ''
       loadTableList()
     }
   }
@@ -391,6 +396,13 @@ const loadTableList = async () => {
     const res = await getPortalTableList(props.portalName)
     if (res.payload?.records) {
       tableList.value = res.payload.records
+      // URL 直达: 默认选中指定报表
+      if (pendingTableCode.value) {
+        const hit = tableList.value.find(t => t.tableCode === pendingTableCode.value)
+        if (hit) {
+          selectedTable.value = hit
+        }
+      }
     }
   } catch (error) {
     console.error('加载表格配置失败:', error)

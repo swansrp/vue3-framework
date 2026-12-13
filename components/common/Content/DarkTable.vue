@@ -25,6 +25,17 @@
         <div class="dark-dialog">
           <div class="title">
             {{ props.title || router.currentRoute.value.meta.title }}
+            <!-- 运行态 → 配置页快捷入口(小齿轮; 无配置页菜单权限时不渲染) -->
+            <span
+              v-if="jumpPortalName"
+              class="title-admin-jump"
+            >
+              <portal-admin-jump
+                theme="dark"
+                :portal-name="jumpPortalName"
+                :table-code="jumpTableCode"
+              />
+            </span>
           </div>
           <div class="dialog-info">
             <!-- table 插槽: 外部自定义表格区(如多 Tab 页面), 未传时按 tableMode 走默认渲染 -->
@@ -49,6 +60,7 @@
               :select-column-condition="selectColumnCondition"
               :show-loading="showLoading"
               :table-id="tableId"
+              hide-admin-jump
               hide-refresh
               hide-row-selection
               read-only
@@ -86,6 +98,7 @@ import { Ref } from 'vue'
 
 import { PortalTableVO } from '@/framework/apis/portal/table'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
+import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { QuerySortType } from '@/framework/components/common/Portal/type'
 import PivotTable from '@/framework/views/MainContent/Portal/pivot.vue'
 
@@ -131,6 +144,10 @@ const props = withDefaults(
     portalTableConfig?: PortalTableVO
     /** 传给 Portal 的高度扣减基准；传值即启用 Portal 的几何实测表高(外壳已是容器实高，不会自反馈) */
     heightBias?: number
+    /** 多页签场景当前激活页签的 portalName(缺省按 tableMode 取 pivot 表格配置/tableId) */
+    adminPortalName?: string
+    /** 多页签场景当前激活页签的 tableCode(透视页直达「报表配置」用) */
+    adminTableCode?: string
   }>(),
   {
     width: 260,
@@ -147,9 +164,25 @@ const props = withDefaults(
     sidePlain: false,
     tableMode: 'portal',
     portalTableConfig: undefined,
-    heightBias: 225
+    heightBias: 225,
+    adminPortalName: undefined,
+    adminTableCode: undefined
   }
 )
+/** 配置入口跟随的 portalName: 多页签激活项 > tableId > 透视表格配置 */
+const jumpPortalName = computed(() =>
+  props.adminPortalName
+  || props.tableId
+  || props.portalTableConfig?.portalName
+  || ''
+)
+/** 透视页带 tableCode 入口直达「报表配置」; 普通 portal 表不带(多页签由外部显式传空串抑制回落) */
+const jumpTableCode = computed(() => {
+  if (props.adminTableCode !== undefined) {
+    return props.adminTableCode
+  }
+  return props.tableMode === 'pivot' ? props.portalTableConfig?.tableCode || '' : ''
+})
 const { tableId, width, baseDomain, condition, advance, selectColumnCondition, showLoading, data, computedColumns, heightBias } = toRefs(props)
 const currentPage: Ref<number> = ref(1)
 const emit = defineEmits(['config-loaded'])
@@ -265,6 +298,7 @@ onMounted(() => {
   overflow: hidden;
 
   .title {
+    position: relative;
     line-height: 35px;
     color: #fff;
     font-size: 35px;
@@ -276,6 +310,14 @@ onMounted(() => {
     display: flex;
     justify-content: center;
     font-family: 'Noto Sans SC', serif;
+  }
+
+  .title-admin-jump {
+    position: absolute;
+    top: 50%;
+    right: 12px;
+    transform: translateY(-50%);
+    display: inline-flex;
   }
 
   .dialog-info {

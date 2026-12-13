@@ -17,6 +17,7 @@ import {
 } from '@/framework/apis/portal/table'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
 import DarkTable from '@/framework/components/common/Content/DarkTable.vue'
+import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { FILTER_TYPE, QuerySortType } from '@/framework/components/common/Portal/type'
 import { parseUrlParams } from '@/framework/network/utils'
 import { dictStore } from '@/framework/store/common'
@@ -593,6 +594,39 @@ const tabEntries = ref<PortalTabEntry[]>([])
 const tabLoading = ref(false)
 const activeTab = ref('')
 
+// 配置入口跟随当前激活页签(多Tab各成员可能属不同 portalName)
+const activeEntryPortalName = computed(() => {
+  if (!isGroupPage.value) {
+    return undefined
+  }
+  return tabEntries.value.find(entry => entry.key === activeTab.value)?.portalName
+})
+// 激活成员的 tableCode: 仅透视页直达「报表配置」用。多页签恒返回字符串(portal 页给空串,
+// 防止宿主本身是透视时回落成宿主的 tableCode); 非多页签给 undefined 让 DarkTable 自行按模式回落
+const activeEntryTableCode = computed(() => {
+  if (!isGroupPage.value) {
+    return undefined
+  }
+  const entry = tabEntries.value.find(item => item.key === activeTab.value)
+  return entry?.config.pivotMode === '1' ? entry.config.tableCode || '' : ''
+})
+// 浅色分支: portal 页由 Portal 工具栏自带齿轮, 透视页没有工具栏, 用悬浮齿轮补位
+const lightPivotPortalName = computed(() => {
+  if (isGroupPage.value) {
+    const entry = tabEntries.value.find(item => item.key === activeTab.value)
+    return entry?.config.pivotMode === '1' ? entry.portalName : ''
+  }
+  return isPivotMode.value ? (portalTableConfig.value?.portalName || '') : ''
+})
+// 浅色透视页的 tableCode(直达「报表配置」)
+const lightPivotTableCode = computed(() => {
+  if (isGroupPage.value) {
+    const entry = tabEntries.value.find(item => item.key === activeTab.value)
+    return entry?.config.pivotMode === '1' ? entry.config.tableCode || '' : ''
+  }
+  return isPivotMode.value ? (portalTableConfig.value?.tableCode || '') : ''
+})
+
 /** 解析宿主 tabItems JSON(非法项过滤, order 缺省用原序补齐后升序) */
 const parseTabItems = (raw?: string): PortalTabItem[] => {
   if (!raw) {
@@ -789,6 +823,8 @@ onMounted(() => {
     :portal-table-config="portalTableConfig || undefined"
     :condition="singleCondition"
     :table-id="portalTableConfig?.portalName"
+    :admin-portal-name="activeEntryPortalName"
+    :admin-table-code="activeEntryTableCode"
     :column-filter="columnFilter"
     :default-sort-column="defaultSortColumn"
     :hide-export="portalTableConfig?.downloadAble === '0'"
@@ -858,6 +894,7 @@ onMounted(() => {
               :page-size="50"
               :table-id="entry.portalName"
               advance
+              hide-admin-jump
               hide-refresh
               hide-row-selection
               multi-header
@@ -886,6 +923,7 @@ onMounted(() => {
             :advance-condition="tabAdvanceCondition[exportingEntry.key]"
             :column-filter="makeColumnFilter(exportingEntry.config)"
             :default-sort-column="parseDefaultSort(exportingEntry.config.defaultSort)"
+            hide-admin-jump
             hide-export
             hide-refresh
             hide-row-selection
@@ -915,11 +953,19 @@ onMounted(() => {
       />
     </template>
     <template #content>
-      <!-- 多Tab页面: 同一套筛选条件驱动全部 tab(pivot 浅色 / portal 同浅色分支参数) -->
-      <div
-        v-if="isGroupPage"
-        class="group-tabs-wrap"
-      >
+      <div class="light-content-wrap">
+        <!-- 浅色单透视页没有 Portal 工具栏, 用右下角悬浮齿轮补位 -->
+        <portal-admin-jump
+          v-if="lightPivotPortalName && !isGroupPage"
+          floating
+          :portal-name="lightPivotPortalName"
+          :table-code="lightPivotTableCode"
+        />
+        <!-- 多Tab页面: 同一套筛选条件驱动全部 tab(pivot 浅色 / portal 同浅色分支参数) -->
+        <div
+          v-if="isGroupPage"
+          class="group-tabs-wrap"
+        >
         <a-spin
           v-if="tabLoading"
           class="group-tabs-loading"
@@ -939,6 +985,11 @@ onMounted(() => {
             >
               导出
             </a-button>
+            <portal-admin-jump
+              v-if="lightPivotPortalName"
+              :portal-name="lightPivotPortalName"
+              :table-code="lightPivotTableCode"
+            />
           </template>
           <a-tab-pane
             v-for="entry in tabEntries"
@@ -991,6 +1042,7 @@ onMounted(() => {
             :advance-condition="tabAdvanceCondition[exportingEntry.key]"
             :column-filter="makeColumnFilter(exportingEntry.config)"
             :default-sort-column="parseDefaultSort(exportingEntry.config.defaultSort)"
+            hide-admin-jump
             hide-export
             hide-refresh
             hide-row-selection
@@ -1024,6 +1076,7 @@ onMounted(() => {
         hide-row-selection
         @config-loaded="onConfigLoaded"
       />
+      </div>
     </template>
   </content-layout>
 </template>
@@ -1042,6 +1095,12 @@ onMounted(() => {
 // 深色壳(DarkTable 的 .dark-content-layout 在 dark.css 里重映射令牌)与浅色入口(tableLight 走
 // design-tokens.css 的 :root 取值)各自提供色值, 同一套样式两套主题自适应。
 // 带 !important 是因为 dark.css 里已有一批 ant-tabs 的下划线式硬编码覆盖(旧范式), 用更高层级压制
+.light-content-wrap {
+  position: relative;
+  height: 100%;
+  min-height: 0;
+}
+
 .group-tabs-wrap {
   height: 100%;
   overflow: hidden;

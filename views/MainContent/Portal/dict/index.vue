@@ -13,6 +13,7 @@
           list-mode
           single-select
           table-id="SysDictType"
+          hide-admin-jump
         />
       </a-tab-pane>
       <a-tab-pane

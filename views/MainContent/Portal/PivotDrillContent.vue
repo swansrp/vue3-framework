@@ -19,6 +19,7 @@
       :table-id="tableId"
       :advance-condition="condition"
       :action-width="0"
+      hide-admin-jump
       hide-add
       hide-refresh
       hide-row-selection

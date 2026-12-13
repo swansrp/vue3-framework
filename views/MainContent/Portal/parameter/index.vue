@@ -52,6 +52,7 @@
       <portal
         table-id="SysConfig"
         :advance-condition="groupCondition"
+        hide-admin-jump
       >
         <template #right-btns>
           <a-button
