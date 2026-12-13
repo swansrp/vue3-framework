@@ -116,8 +116,9 @@
            U136-g（2026-11-28 用户定稿外链语义）：当前顶级为外链（isFrame=1）⇒ 贴底切换器
            整条不渲染（外链模块不露内部导航）；非外链态显示，下拉列全部顶级（含外链——
            切过去允许，落地后切换器随之消失）。 -->
+      <!-- 外链顶级（isFrame=1）：切换器不整条消失，保留「系统管理」逃生口（有该菜单权限时） -->
       <a-dropdown
-        v-if="activeTopNode && !currentTopIsExternal"
+        v-if="activeTopNode && (!currentTopIsExternal || systemManageTop)"
         v-model:open="switcherOpen"
         :trigger="['click']"
         placement="topLeft"
@@ -143,7 +144,10 @@
             <span class="ln-switcher__name">
               <span class="ln-switcher__label">{{ topTitle(activeTopNode) }}</span>
             </span>
-            <span class="ln-switcher__sub">{{ switcherCount }} 个功能入口</span>
+            <span
+              v-if="!currentTopIsExternal"
+              class="ln-switcher__sub"
+            >{{ switcherCount }} 个功能入口</span>
           </span>
         </div>
         <template #overlay>
@@ -307,6 +311,7 @@ import pinia from '@/framework/store'
 import { useTabStore } from '@/framework/store/nav'
 import { useNavigationStore } from '@/framework/store/navigation'
 import { useRouteStore } from '@/framework/store/route'
+import { SYSTEM_MANAGE_MENU_PATH, SYSTEM_MANAGE_MENU_TITLE } from '@/framework/utils/constant'
 import { isEmbeddedChrome } from '@/framework/utils/embed'
 
 
@@ -356,14 +361,25 @@ const navList = computed(() => {
 // ── U124 统一侧栏（非嵌入态）────────────────────────────
 const topTitle = (n: any) => n?.meta?.title || n?.title || n?.name || ''
 
-/** 切换面板可选顶级＝全部（U136-g 用户定稿：非外链态下拉列所有 topNav，含外链——
-    切过去允许，落地后切换器随外链语义隐藏） */
-const visibleTops = computed(() => routeStore.dynamicRoute)
+/** 系统管理顶级节点：有该菜单权限才返回（path 为主、title 兜底，与导航壳判定同口径） */
+const systemManageTop = computed(() => (routeStore.dynamicRoute || []).find((n: any) => {
+  const title = n?.meta?.title || n?.title || n?.name
+  return n?.path === SYSTEM_MANAGE_MENU_PATH || title === SYSTEM_MANAGE_MENU_TITLE
+}))
 
-/** 当前顶级是否外链勾选（isFrame=1）——是 ⇒ 贴底切换器整条不渲染（U136-g） */
+/** 当前顶级是否外链勾选（isFrame=1）——是 ⇒ 面板只列「系统管理」且副行计数无意义 */
 const currentTopIsExternal = computed(() =>
   !!routeStore.routePathIsFrameMap[String(navigationStore.activeTopNavPath || '')]
 )
+
+/** 切换面板可选顶级：非外链态＝全部（含外链，切过去允许）；外链态＝只留「系统管理」，
+    否则外链模块下没有任何返回内部模块的通道（2026-12-13 用户口径） */
+const visibleTops = computed(() => {
+  if (currentTopIsExternal.value) {
+    return systemManageTop.value ? [systemManageTop.value] : []
+  }
+  return routeStore.dynamicRoute
+})
 
 // U125 模块切换器（左栏顶部）：当前顶级展示＋下拉切换
 const activeTopNode = computed(() =>
