@@ -11,6 +11,7 @@
 import './styles.css'
 
 export { default as AgentConclusionCard } from './AgentConclusionCard.vue'
+export { default as AgentConversationHistory } from './AgentConversationHistory.vue'
 export { default as AgentPlanChecklist } from './AgentPlanChecklist.vue'
 export { default as AgentConfirmCard } from './AgentConfirmCard.vue'
 export { default as AgentPane } from './AgentPane.vue'
@@ -43,6 +44,8 @@ export {
   parseChatOption
 } from './types'
 export type {
+  AgentConversationHistoryFolder,
+  AgentConversationHistoryItem,
   AgentEventFrame,
   AgentFileRef,
   AgentLogItem,
