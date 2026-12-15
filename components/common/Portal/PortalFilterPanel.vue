@@ -195,6 +195,7 @@ const onDefaultMenu = ({ key }: { key: string | number }) => {
 
 .pfp-row {
   /* 单个筛选 = 一枚胶囊：标签 + 值 + hover 删除 */
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -228,17 +229,39 @@ const onDefaultMenu = ({ key }: { key: string | number }) => {
   font-size: 12px;
 }
 
-/* 行尾删除：默认隐藏，行 hover 才浮现（触屏常显），不抢眼 */
+// 顶部模式：胶囊内标签居左、值控件撑满剩余宽居右（用户反馈标签和值挤在一起）——
+// 胶囊给最小宽制造留白，左栏模式有自己的通栏规则不受影响
+.pfp-top {
+  .pfp-row {
+    min-width: 240px;
+
+    .pfp-ctl {
+      flex: 1;
+      margin-left: 4px;
+
+      :deep(.cvc-root) {
+        width: 100% !important;
+        max-width: none;
+      }
+    }
+  }
+}
+
+/* 行尾删除：出流钉在胶囊右上角（占位会把取值框往左顶，输入框就贴不到右缘），
+   默认隐藏，行 hover 才浮现（触屏常显），不抢眼 */
 .pfp-del {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  width: 16px;
+  height: 16px;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 5px;
+  background: var(--bg-elevated, #fff);
   color: var(--text-tertiary, #c0c4cc);
-  font-size: 11px;
+  font-size: 10px;
   line-height: 1;
   cursor: pointer;
   display: inline-flex;

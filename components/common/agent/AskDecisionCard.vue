@@ -47,17 +47,20 @@
         :disabled="disabled"
         @click="onPick(opt)"
       >
-        <!-- 候选项三层解析单源（parseChatOption）：key 编号 accent 色＋label 主文本＋desc 次行小字；
-             作答回传仍用 raw 保证无损 -->
+        <!-- 候选项三层解析单源（parseChatOption）：编号徽章（key 优先，缺省序号）＋label 主文本
+             ＋desc 次行小字；作答回传仍用 raw 保证无损 -->
+        <span class="bidr-agent-ask__option-index">{{ opt.key || oi + 1 }}</span>
+        <span class="bidr-agent-ask__option-body">
+          <span class="bidr-agent-ask__option-label">{{ opt.label }}</span>
+          <span
+            v-if="opt.desc"
+            class="bidr-agent-ask__option-desc"
+          >{{ opt.desc }}</span>
+        </span>
         <span
-          v-if="opt.key"
-          class="bidr-agent-ask__option-key"
-        >{{ opt.key }}</span>
-        <span class="bidr-agent-ask__option-label">{{ opt.label }}</span>
-        <span
-          v-if="opt.desc"
-          class="bidr-agent-ask__option-desc"
-        >{{ opt.desc }}</span>
+          class="bidr-agent-ask__option-arrow"
+          aria-hidden="true"
+        ></span>
       </button>
     </div>
     <!-- 卡内自由输入：给想自己组织语言的用户；点选项仍是单击即答 -->

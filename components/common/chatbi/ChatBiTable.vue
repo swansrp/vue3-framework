@@ -25,6 +25,7 @@
       :index-width="0"
       :page-size="20"
       :row-key-field="AUTO_UUID_ROW_KEY"
+      hide-admin-jump
       hide-refresh
       hide-row-selection
     />
@@ -39,6 +40,7 @@
       :table-id="tableId"
       :advance-condition="condition"
       :action-width="0"
+      hide-admin-jump
       hide-refresh
       hide-row-selection
     />

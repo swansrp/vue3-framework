@@ -1,8 +1,5 @@
 <template>
-  <div style="height: calc(100vh - 96px); overflow: hidden; display: flex; flex-direction: column;">
-    <div class="app-scope-bar">
-      <AppScopeSelect />
-    </div>
+  <div style="height: calc(100% - 34px); overflow: hidden; display: flex; flex-direction: column;">
     <a-layout class="dept-permission-maintenance">
       <a-layout-sider
         class="dept-tree-wrap"
@@ -14,6 +11,7 @@
               <h3 style="margin: 0;">
                 组织结构树
               </h3>
+              <AppScopeSelect size="small" />
               <a-button
                 type="link"
                 size="small"
@@ -448,10 +446,27 @@ watch(() => route.query.appCode, () => {
 </script>
 
 <style scoped>
-.app-scope-bar {
+.header-title-row {
   display: flex;
-  justify-content: flex-end;
-  padding: 8px 0 4px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.header-title-row h3 {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* 应用切换器收进「组织结构树」头部（刷新前），压缩下拉宽度避免挤爆 400px 侧栏 */
+.header-title-row :deep(.app-scope) {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+}
+
+.header-title-row :deep(.app-scope-select) {
+  width: 150px;
 }
 
 .dept-tree-wrap {
@@ -476,12 +491,6 @@ watch(() => route.query.appCode, () => {
   background: var(--bg-elevated);
   padding: 16px;
   border-bottom: 1px solid var(--border-subtle);
-}
-
-.header-title-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
 }
 
 .tree-options {

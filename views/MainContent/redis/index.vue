@@ -94,6 +94,8 @@
             全部
           </a-tag>
         </div>
+        <!-- scroll.y 视口硬算构成（210→268 校准，原值不足致表体超高 48px、分页被 panel 裁掉）：
+             顶栏50＋页签34＋页padding16＋toolbar44＋panel头35＋antd表头39＋分页40＋余量10 -->
         <a-table
           :columns="columns"
           :data-source="tableData"
@@ -102,7 +104,7 @@
           :row-key="(record: any) => record.key"
           :row-selection="{ selectedRowKeys, onChange: onSelectChange }"
           size="small"
-          :scroll="{ x: 800, y: 'calc(100vh - 210px)' }"
+          :scroll="{ x: 800, y: 'calc(100vh - 268px)' }"
           @change="handleTableChange"
         >
           <template #bodyCell="{ column, record }">
@@ -454,7 +456,10 @@ onMounted(() => {
 .redis-admin {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  /* 34px＝history-tab 页签条（壳内 full 形态）：height:100% 不扣它 → 页面超高 34px →
+     content-body 出第二条外滚（与「表格 scroll.y 内滚」叠成双层滚动条）。
+     calc 基准与 PermissionMaintenance 族（calc(100% - 34px)）同一口径 */
+  height: calc(100% - 34px);
   padding: 8px 12px;
   overflow: hidden;
 

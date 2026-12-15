@@ -302,7 +302,7 @@ const placeholder = computed(() => {
   if (props.status === 'PAUSED') return '补充指导语（可空）：恢复后注入下一轮上下文（Enter 发送，Shift+Enter 换行）'
   if (props.status === 'RUNNING') {
     return props.interjectable
-      ? '任务执行中… 可直接插话（Enter 发送，下一轮生效）；也可拖入附件'
+      ? '任务执行中… Enter 先加入待插话队列，点「插队」才发给 AI；也可拖入附件'
       : '任务执行中… 可暂停后补充指导；可直接拖入附件'
   }
   if (terminalContinueActive.value) {

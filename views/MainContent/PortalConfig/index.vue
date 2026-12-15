@@ -345,6 +345,7 @@
         :bind-default-value="{ portalId: tableConfig.id, roleId: selectedRole }"
         :default-sort-column="[{ property: 'displayOrder', type: 0 }]"
         table-id="SysPortalAssociate"
+        hide-admin-jump
       />
     </dialog-box>
     <!-- region 数据预览弹窗 -->
@@ -363,6 +364,7 @@
         :table-id="tableConfig.name"
         :action-width="0"
         :show-search-tags="true"
+        hide-admin-jump
       />
     </a-modal>
     <!-- endregion -->
@@ -2040,6 +2042,7 @@
       :portal-name="tableConfig.name"
       :portal-config="tableConfig"
       :columns="tableConfig.columns"
+      :initial-table-code="initialReportTableCode"
     />
     <!-- region 权限配置弹窗（当前选中 portal，portalName 粒度）：数据权限(sys_portal 行级) + 显示权限(sys_portal_column 原表列) -->
     <a-modal
@@ -2118,6 +2121,7 @@ import { MenuProps, message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
 import * as _ from 'lodash'
 import { nextTick, onMounted, Ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 
 import ColumnOrderModal from './components/ColumnOrderModal.vue'
@@ -2284,6 +2288,8 @@ const showSql: Ref<boolean> = ref(false)
 const sqlData: Ref<string> = ref('')
 const indicatorModalShow: Ref<boolean> = ref(false)
 const showPortalTableConfigModal: Ref<boolean> = ref(false)
+// URL 直达「报表配置」时默认选中的报表编码(运行态透视页齿轮跳转)
+const initialReportTableCode = ref('')
 const showDataPreviewDrawer: Ref<boolean> = ref(false)
 const showPermModal: Ref<boolean> = ref(false)
 // 权限配置弹窗当前 tab：低代码默认「数据权限」，普通 portal 只有「显示权限」
@@ -2355,7 +2361,7 @@ const columnPermOptions = computed(() =>
   }))
 )
 const getTableConfigByName = (item: any) => {
-  getPortalFullConfig(item, selectedRole.value, props.dataMode || undefined, props.referenceId || undefined).then(async (res) => {
+  return getPortalFullConfig(item, selectedRole.value, props.dataMode || undefined, props.referenceId || undefined).then(async (res) => {
     columnDict.length = 0
     columnMap.clear()
     selectedColumnId.value = ''
@@ -3436,24 +3442,62 @@ const autoExpandMatchedFolders = () => {
   expandMatchedPaths(folderStructure.value)
 }
 
+const route = useRoute()
+
+// URL 直达「报表配置」: 透视页齿轮跳转带 tableCode, 落页后在选中的 portal 上打开该表的报表配置
+const openReportConfigFromUrl = () => {
+  const tableCode = getUrlParam<string>('tableCode')
+  if (!tableCode) {
+    return
+  }
+  const show = () => {
+    initialReportTableCode.value = tableCode
+    showPortalTableConfigModal.value = true
+    // 弹窗打开瞬间已捕获初始编码, 清空避免后续手动打开被粘住
+    nextTick(() => {
+      initialReportTableCode.value = ''
+    })
+  }
+  // 弹窗可能已打开(keep-alive 二次跳转): 先关再开, 触发重新加载与默认选中
+  if (showPortalTableConfigModal.value) {
+    showPortalTableConfigModal.value = false
+    nextTick(show)
+  } else {
+    show()
+  }
+}
+
+// URL 预选: portalId=运行态页跳转入口(与 tableId 同义, 值均为 portal 配置名); tableId 为历史入口保留
+const applyUrlSelection = () => {
+  const urlTableId = getUrlParam<string>('portalId') || getUrlParam<string>('tableId')
+  if (!urlTableId) {
+    return
+  }
+  const found = tableList.value.find(item => item.value === urlTableId)
+  if (found) {
+    // 将表格名称填入搜索框，触发文件夹筛选定位
+    inputTableName.value = found.label
+    autoExpandMatchedFolders()
+    // 选中并加载该表格配置, 完成后再按需打开「报表配置」弹窗(弹窗依赖已加载的 portal 配置)
+    getTableConfigByName(found.value).then(() => openReportConfigFromUrl())
+  }
+}
+
 onMounted(() => {
   init().then(() => {
-    // 从 URL 中识别 tableId 参数
-    const urlTableId = getUrlParam<string>('tableId')
-    onSearch().then(() => {
-      if (urlTableId) {
-        const found = tableList.value.find(item => item.value === urlTableId)
-        if (found) {
-          // 将表格名称填入搜索框，触发文件夹筛选定位
-          inputTableName.value = found.label
-          autoExpandMatchedFolders()
-          // 选中并加载该表格配置
-          getTableConfigByName(found.value)
-        }
-      }
-    })
+    onSearch().then(applyUrlSelection)
   })
 })
+
+// keep-alive 下二次跳转不会重跑 onMounted: 参数变化时再定位一次(列表就绪后)
+watch(
+  () => [route.query.portalId, route.query.tableId, route.query.tableCode] as const,
+  () => {
+    if (tableList.value.length) {
+      applyUrlSelection()
+    }
+  }
+)
 
 // 当外部传入的 dataMode/referenceId 变化（forge/dataset 选择了不同的表）时，
 // 需要重新拉取列表并清理当前选中配置，否则会显示上一次的 tableConfig。

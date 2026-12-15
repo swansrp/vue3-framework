@@ -265,11 +265,11 @@ const handleSubmit = () => {
         loginProcessLoading.value = false
       })
 }
-const handleRegister = (data: { loginId: string; password: string; captcha: string }) => {
-  const { loginId, password, captcha } = data
+const handleRegister = (data: { loginId: string; password: string; captcha: string; name?: string; phoneNumber?: string }) => {
+  const { loginId, password, captcha, name, phoneNumber } = data
   loading.value = true
   loginProcessLoading.value = true
-  return passwordRegister(captcha, loginId, Md5.hashStr(password), tenantCode.value || undefined)
+  return passwordRegister(captcha, loginId, Md5.hashStr(password), tenantCode.value || undefined, name, phoneNumber)
       .then((res) => {
         afterLogin(res)
       })

@@ -1,7 +1,7 @@
 <template>
   <div
     ref="root"
-    class="root"
+    :class="['root', { 'root-fit-height': props.heightBias != null }]"
     v-bind="$attrs"
   >
     <a-layout v-if="isTreeMode || isListMode || isGridMode">
@@ -271,6 +271,13 @@
               </template>
             </a-dropdown>
           </template>
+          <!-- 运行态 → 配置页快捷入口(小齿轮, 固定最右; 权限=配置页菜单可见; portalConfig 直传场景 tableId 非真实 portal 不显示) -->
+          <template #right-btns-end>
+            <portal-admin-jump
+              v-if="!props.hideAdminJump && props.tableId && !props.portalConfig"
+              :portal-name="props.tableId"
+            />
+          </template>
         </portal-button-action>
         <!-- endregion -->
         <!-- region 筛选面板（顶部模式：嵌在 button 区下方的横条；左侧模式见下方左右布局） -->
@@ -324,6 +331,7 @@
               :data-source="dataSource"
               :loading="config.loading"
               :pagination="false"
+              :get-popup-container="popupContainer"
               :range-selection="false"
               :row-expandable="props.rowExpandable || allTextAreaColumnsNotEmpty"
               :expand-icon="customExpandIcon"
@@ -895,6 +903,7 @@ import { getPortalConfig } from '@/framework/apis/portal/config'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
 import { getRelation } from '@/framework/components/common/AdvancedSearch/funs'
 import { ConditionType } from '@/framework/components/common/AdvancedSearch/type'
+import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { PortalBindType } from '@/framework/components/common/Portal/bind/type'
 import {
   actionColumn,
@@ -1090,6 +1099,10 @@ const props = withDefaults(defineProps<{
     filterPanelPosition?: 'top' | 'left'
     /** 筛选面板展开态覆盖: 用户本地偏好优先级更高 */
     filterPanelExpanded?: boolean
+    /** s-table 弹层容器（表头筛选等用）：弹窗/缩放容器内需传 body 级固定层，否则弹层被裁/错位 */
+    popupContainer?: Function
+    /** 隐藏「配置」快捷入口(运行态→配置页): 外壳已提供入口/配置预览/钻取抽屉等内嵌场景使用 */
+    hideAdminJump?: boolean
   }>(),
   {
     baseDomain: '/' + name,
@@ -1158,7 +1171,8 @@ const props = withDefaults(defineProps<{
     // 🔴 布尔 prop 不传时 Vue 会置 false（布尔 casting），必须显式默认 undefined，
     // 否则「未传即用配置」的三态覆盖逻辑会永远拿到 false 而忽略后端配置
     showFilterPanel: undefined as unknown as boolean,
-    filterPanelExpanded: undefined as unknown as boolean
+    filterPanelExpanded: undefined as unknown as boolean,
+    hideAdminJump: false
   })
 const emit = defineEmits<{
   (e: 'configLoaded', config: any, columnArray: any, columns: any, bindTabs: any): void
@@ -1195,7 +1209,10 @@ const getTableWidth = () => {
 }
 const getTableHeight = () => {
   if (tableHeight.value == undefined) return AUTO
-  return tableHeight.value < 350 ? 350 : tableHeight.value
+  // 显式传 heightBias＝几何实测模式：表体按容器实高收敛，矮窗口下也要放得下（否则分页器被裁）；
+  // 固定扣减模式仍保 350 下限，避免 root 高度未知时表体塌成一条
+  const floor = props.heightBias != null ? 120 : 350
+  return tableHeight.value < floor ? floor : tableHeight.value
 }
 const updateTableWidthAndHeight = () => {
   console.debug('updateTableWidthAndHeight')
@@ -3511,6 +3528,12 @@ defineExpose({
   background: var(--bg-elevated);
 }
 
+// 几何实测模式(显式传 heightBias)：表体高度由 fitTableHeightToRoot 按容器实高给出，
+// 不能再被 350 下限顶出容器，否则矮窗口下分页器被裁
+.root-fit-height :deep(.surely-table-body-viewport-container) {
+  min-height: 0 !important;
+}
+
 :deep(.surely-table-cell > .surely-table-cell-edit-wrapper > .surely-table-cell-edit-inner) {
   padding: 0 !important;
 }
@@ -3834,6 +3857,18 @@ defineExpose({
 // (配了 width 的列取配置值, 自动填充列取库算出的值, 两种都与数据行同一份数字)
 .portal-header-fixed-width .surely-table-header table {
   width: max-content !important;
+}
+
+// 表头/表体竖线对齐通病·浅色同款（2026-12-10）：dark.css 给 .dark-content-layout 的两条几何规则
+// 此前只覆盖深色族，浅色 Portal 表格同病——这里对全部 Portal 表格补齐（深色重复无害）：
+// ① 表体纵向滚动条实宽钉 15px：库按 +15px 预留表体窗，Win 流式滚动条实宽约 8px ⇒ 表体比表头宽数 px，
+//    满滚动时竖线剪切错位；② 表头格 overflow:hidden 裁掉列宽手柄右伸出界的半截（撑大表头 scrollWidth）。
+.portal-table-space .surely-table-body-viewport-container::-webkit-scrollbar {
+  width: 15px;
+}
+
+.portal-table-space .surely-table-header-cell {
+  overflow: hidden;
 }
 
 .surely-table-wrapper {

@@ -589,7 +589,8 @@ onMounted(renderTenantList)
 <style scoped>
 .tenant-manage-space {
   padding: 16px;
-  height: calc(100vh - 96px); /* 顶部header 60px + history-tab 36px */
+  /* content-body 高度 - 页签条 34px；旧 100vh-96 与顶栏 50px 实际高度失配，多出约 12px 顶出页面级滚动条 */
+  height: calc(100% - 34px);
   overflow-y: auto;
 }
 

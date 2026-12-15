@@ -1,5 +1,8 @@
 <template>
-  <portal table-id="AcDept" />
+  <portal
+    table-id="AcDept"
+    hide-admin-jump
+  />
 </template>
 
 <script lang="ts" setup>

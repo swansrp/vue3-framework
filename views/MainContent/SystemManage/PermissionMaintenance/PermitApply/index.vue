@@ -249,14 +249,28 @@ onMounted(() => {
 <style lang="less" scoped>
 .permit-apply-container {
   padding: 20px;
-  height: 100%;
+  /* content-body 高度 - 页签条 34px；裸 100% 会把页签条高度也算进来，恒多 34px 顶出页面级滚动条 */
+  height: calc(100% - 34px);
   background-color: #f5f5f5;
 
   .main-content {
     height: 100%;
   }
 
-  .selection-panel,
+  /* 左侧树卡片：body 不滚，滚动只留在 .tree-wrapper 一层（此前 body＋tree-wrapper
+     两层同时 overflow，且 tree-wrapper 用 calc(100vh - 200px) 旧公式，双层滚动条） */
+  .selection-panel {
+    height: 100%;
+    :deep(.ant-card-body) {
+      height: calc(100% - 56px);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+  }
+
+  /* 右侧记录卡片：表格自带分页高度，body 维持单层滚动兜底 */
   .result-panel {
     height: 100%;
     :deep(.ant-card-body) {
@@ -270,7 +284,8 @@ onMounted(() => {
     border-radius: 4px;
     padding: 12px;
     background-color: var(--bg-elevated);
-    max-height: calc(100vh - 200px);
+    flex: 1 1 auto;
+    min-height: 0;
     overflow-y: auto;
 
     :deep(.ant-tree) {

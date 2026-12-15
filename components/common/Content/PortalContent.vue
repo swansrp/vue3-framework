@@ -7,6 +7,7 @@
     :tree-check-able="multi"
     mode-lock
     read-only
+    hide-admin-jump
     tree-mode
     @selected-data="onSelectedData"
   />
@@ -21,6 +22,7 @@
     list-mode
     mode-lock
     read-only
+    hide-admin-jump
     @selected-data="onSelectedData"
   />
 </template>

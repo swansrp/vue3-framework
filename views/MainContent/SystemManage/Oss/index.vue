@@ -21,6 +21,7 @@
           index-title=""
           mode-lock
           read-only
+          hide-admin-jump
           hide-refresh
           table-id="SaObjectStorage"
         >

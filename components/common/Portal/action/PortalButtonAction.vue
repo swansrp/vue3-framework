@@ -160,6 +160,8 @@
           </template>
         </a-button>
       </a-tooltip>
+      <!-- 业务扩展：落在最右侧(如运行态→配置页齿轮) -->
+      <slot name="right-btns-end"></slot>
     </a-space>
     <!-- endregion 右侧按钮区 -->
   </div>

@@ -117,7 +117,9 @@ onBeforeMount(initAndUpdateRoleList)
 <style scoped>
 .content-wrap {
     width: 100%;
-    height: calc(100% - 66px);
+    /* 66→34：与 Dept/UserGroup/PermitApply 同族基准对齐（history-tab 实高 34px）；
+       66px 过扣导致页面底部恒露灰底分界（U201 权限树滚动反馈同款） */
+    height: calc(100% - 34px);
     padding: 20px;
     box-sizing: border-box;
 }

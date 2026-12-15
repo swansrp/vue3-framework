@@ -1,6 +1,5 @@
 <template>
   <div class="app-scope">
-    <span class="app-scope-label">应用</span>
     <a-select
       :value="appCode"
       :size="size"
@@ -74,11 +73,6 @@ onMounted(loadApps)
   display: flex;
   align-items: center;
   gap: 8px;
-}
-
-.app-scope-label {
-  font-weight: bold;
-  white-space: nowrap;
 }
 
 .app-scope-select {

@@ -42,8 +42,8 @@ export interface SkillAsset {
  * showErr=true——非管理员被服务层闸拒时要把 `details` 那句弹出来，不能静默回空表
  * （"读不到"与"库里没有"是两件事，页面据此换空态文案）。
  */
-export const listSkillAssets = () =>
-  get(buildGetApiByType('/assets', skillApiType), {}, {}, false, false, true) as Promise<{
+export const listSkillAssets = (showErr = true) =>
+  get(buildGetApiByType('/assets', skillApiType), {}, {}, false, false, showErr) as Promise<{
     payload: SkillAsset[]
   }>
 
@@ -60,8 +60,8 @@ export const listReadableSkillNames = () =>
 
 /**
  * 上传（＝登记，不＝可见）：落 UNPUBLISHED 档，须再点「发布」才进所有空间的提示词。
- * 后端 `@RequestPart("file")`，走框架 uploadParts 具名分片通道；同名重传＝版本递增的新行，
- * 撞出厂包名（origin=BUILTIN）由服务端直接拒。
+ * 后端 `@RequestPart("file")`，走框架 uploadParts 具名分片通道；同名重传＝版本递增的新行
+ * （撞出厂包名同样放行：出厂 v1 → 上传 v2，发布后热顶，下线即回落 jar）。
  */
 export const uploadSkillAsset = async (file: File) => {
   const form = new FormData()

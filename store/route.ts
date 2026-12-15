@@ -18,13 +18,32 @@ const isSystemManageTop = (node: any): boolean => {
   return node?.path === SYSTEM_MANAGE_MENU_PATH || title === SYSTEM_MANAGE_MENU_TITLE
 }
 
-export const getComponent = (component: string) => {
-  const modules = import.meta.glob('@/**/*.vue')
+const viewModules = import.meta.glob('@/**/*.vue')
+
+/**
+ * 菜单 component 值 → import.meta.glob 模块键('/src...vue' 形态)；解析不到返回空串。
+ * getComponent 与「按组件反查菜单」类功能(如运行态页跳配置页)共用同一套解析口径。
+ */
+export const resolveComponentKey = (component?: string): string => {
+  if (!component) {
+    return ''
+  }
   if (component.endsWith('.vue')) {
-    return modules[`/src${component}`]
+    return viewModules[`/src${component}`] ? `/src${component}` : ''
   }
   // 兼容两类菜单 component 值: 以 /index 结尾的值直接拼 .vue(如 Portal/index → Portal/index.vue), 其余拼 /index.vue(如 Portal/dict → dict/index.vue)
-  return modules[`/src${component}.vue`] || modules[`/src${component}/index.vue`]
+  if (viewModules[`/src${component}.vue`]) {
+    return `/src${component}.vue`
+  }
+  if (viewModules[`/src${component}/index.vue`]) {
+    return `/src${component}/index.vue`
+  }
+  return ''
+}
+
+export const getComponent = (component: string) => {
+  const key = resolveComponentKey(component)
+  return key ? viewModules[key] : undefined
 }
 
 /**
@@ -32,7 +51,8 @@ export const getComponent = (component: string) => {
  * 叶子节点（无 children）的 component 在本地解析不到＝墨枢配了前端不存在的页面＝死路由，
  * 剪除＋告警；目录节点无 component 无死路由风险不参与——健康叶子不再被「父目录不在声明」
  * 连坐剪除（旧闸的病灶）。剪后变空的目录连带剪除（空目录无落点）。menuType=3 按钮节点
- * 不参与（buttonMap 数据源，无页面）。
+ * 不参与（buttonMap 数据源，无页面）；外链节点（isFrame=1）不参与——叶子外链无 component
+ * 是合法形态（URL 直开不走路由，2026-12-08 seed isFrame 键配套）。
  */
 const pruneGhostNodes = (nodes: any[]): any[] => {
   const kept: any[] = []
@@ -42,7 +62,9 @@ const pruneGhostNodes = (nodes: any[]): any[] => {
       continue
     }
     const children = pruneGhostNodes(node.children || [])
-    if (children.length === 0 && (!node.component || !getComponent(node.component))) {
+    // 外链节点（isFrame=1，U136-g 语义）无 component 是合法形态：叶子外链＝URL 直开新页签
+    // （不走路由），子系统形态顶级＝子页照常渲染——都不按幽灵页剪除
+    if (children.length === 0 && !node.isFrame && (!node.component || !getComponent(node.component))) {
       console.warn(`菜单幽灵页剪除(组件不可解析): title=${node.title} path=${node.path} component=${node.component || '(空)'}`)
       continue
     }
@@ -143,6 +165,8 @@ export const useRouteStore = defineStore('routeStore', {
             parentTitlePathArray.push(node.title)
             setField(routePath2RouteTitlePathMap, parentPathArray.join('/'), parentTitlePathArray.join('/'))
             setField(routePathIsFrameMap, parentPathArray.join('/'), !!+node.isFrame)
+            // component 随后会被替换成 loader，保留菜单原始配置串供反查(运行态页跳配置页等)
+            node.componentPath = typeof node.component === 'string' ? node.component : ''
             const rawLoader = getComponent(node.component)
             if (rawLoader) {
               // keep-alive include 按组件名匹配、组件名默认取文件名，大量 index.vue 会让

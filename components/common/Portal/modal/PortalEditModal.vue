@@ -232,6 +232,7 @@
       :advance-condition="entityDialogBox.column.entityCondition"
       :table-id="entityDialogBox.column.referenceDict"
       read-only
+      hide-admin-jump
     >
       <template #action="{ portalConfig, column, record }">
         <a-button

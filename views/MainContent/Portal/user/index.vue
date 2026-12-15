@@ -3,6 +3,7 @@
     ref="userTable"
     table-id="AcUser"
     :action-width="180"
+    hide-admin-jump
   >
     <template #action="{ portalConfig, column, record }">
       <div style="display: flex">

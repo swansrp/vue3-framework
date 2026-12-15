@@ -34,6 +34,47 @@
         </a-input>
       </a-form-item>
       <a-form-item
+        :rules="[
+          { required: true, message: '请输入中文姓名!', trigger: 'change' },
+          { validator: nameValidator, trigger: 'blur' },
+        ]"
+        name="name"
+      >
+        <a-input
+          v-model:value="formData.name"
+          :maxlength="20"
+          autocomplete="off"
+          name="name-new"
+          placeholder="请输入姓名（中文，审批认人用）"
+          readonly
+          size="large"
+          @focus="removeReadonly"
+        >
+          <template #prefix>
+            <IdcardOutlined />
+          </template>
+        </a-input>
+      </a-form-item>
+      <a-form-item
+        :rules="[{ validator: phoneValidator, trigger: 'change' }]"
+        name="phoneNumber"
+      >
+        <a-input
+          v-model:value="formData.phoneNumber"
+          :maxlength="11"
+          autocomplete="off"
+          name="phone-new"
+          placeholder="请输入手机号（选填，便于联系）"
+          readonly
+          size="large"
+          @focus="removeReadonly"
+        >
+          <template #prefix>
+            <MobileOutlined />
+          </template>
+        </a-input>
+      </a-form-item>
+      <a-form-item
         :rules="[{ validator: passwordValidator, trigger: 'change' }]"
         has-feedback
         name="password"
@@ -101,7 +142,7 @@
 </template>
 
 <script lang="ts" setup>
-import { SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
+import { IdcardOutlined, MobileOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons-vue'
 import { reactive } from 'vue'
 
 import { validatePassword } from '../../../utils/passwordValidator'
@@ -115,7 +156,7 @@ interface Props {
 }
 
 interface Emits {
-  (e: 'submit', data: { loginId: string; password: string; captcha: string }): void
+  (e: 'submit', data: { loginId: string; password: string; captcha: string; name: string; phoneNumber: string }): void
   (e: 'update-captcha', type: string): void
   (e: 'to-login'): void
 }
@@ -128,6 +169,8 @@ const emit = defineEmits<Emits>()
 
 const formData = reactive({
   loginId: '',
+  name: '',
+  phoneNumber: '',
   password: '',
   captcha: ''
 })
@@ -142,6 +185,22 @@ const removeReadonly = (event: FocusEvent) => {
 
 const passwordValidator = () => {
   return validatePassword(formData.password)
+}
+
+/** 中文姓名：必填、须含汉字、2-20 字（与后端 AC_REGISTER_NAME_INVALID 同口径） */
+const nameValidator = () => {
+  const v = formData.name.trim()
+  if (!v) return Promise.reject('请输入中文姓名!')
+  if (!/[\u4e00-\u9fa5]/.test(v)) return Promise.reject('姓名须包含中文')
+  if (v.length > 20) return Promise.reject('姓名最长 20 个字')
+  return Promise.resolve()
+}
+
+/** 手机号选填；给了必须是 11 位大陆手机号（与后端 AC_REGISTER_PHONE_INVALID 同口径） */
+const phoneValidator = () => {
+  const v = formData.phoneNumber.trim()
+  if (!v) return Promise.resolve()
+  return /^1[3-9]\d{9}$/.test(v) ? Promise.resolve() : Promise.reject('手机号格式不正确')
 }
 
 const userNameValidator = () => {
