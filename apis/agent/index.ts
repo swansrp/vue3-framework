@@ -284,6 +284,31 @@ export const getConversation = (conversationId: string) =>
 export const deleteConversation = (conversationId: string) =>
   post(buildPostApiByType(`/conversations/${conversationId}/delete`, agentApiType), {}, {}, false)
 
+// 重命名历史对话（仅本人）
+export const renameConversation = (conversationId: string, title: string) =>
+  post(buildPostApiByType(`/conversations/${conversationId}/title`, agentApiType), {}, { title }, false)
+
+// 置顶 / 取消置顶（仅本人；置顶对话不参与后台保留期过期）
+export const pinConversation = (conversationId: string, pinned: boolean) =>
+  post(buildPostApiByType(`/conversations/${conversationId}/pin`, agentApiType), {}, { pinned }, false)
+
+// 对话项目（文件夹）：列表 / 新建 / 重命名 / 删除（删除项目仅移出对话，不删对话）
+export const listConversationFolders = () =>
+  get(buildGetApiByType('/conversation-folders', agentApiType), {}, {}, false, false, false)
+
+export const createConversationFolder = (name: string) =>
+  post(buildPostApiByType('/conversation-folders', agentApiType), {}, { name }, false)
+
+export const renameConversationFolder = (folderId: string, name: string) =>
+  post(buildPostApiByType(`/conversation-folders/${folderId}/rename`, agentApiType), {}, { name }, false)
+
+export const deleteConversationFolder = (folderId: string) =>
+  post(buildPostApiByType(`/conversation-folders/${folderId}/delete`, agentApiType), {}, {}, false)
+
+// 移动对话到项目（folderId 传 null/空串＝移出项目到未分组）
+export const assignConversationFolder = (conversationId: string, folderId: string | null) =>
+  post(buildPostApiByType(`/conversations/${conversationId}/folder`, agentApiType), {}, { folderId }, false)
+
 // 消息评价（like/dislike，空=取消；正文内嵌 rating + SkillRating 快照双写，返回改写后对话）
 export const rateConversationMessage = (conversationId: string, messageId: string, rating: string) =>
   post(buildPostApiByType(`/conversations/${conversationId}/rate`, agentApiType), {}, { messageId, rating }, false)

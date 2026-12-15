@@ -74,7 +74,14 @@
           @remove="wb.removeFile"
           @retry="wb.retryFile"
           @model-change="onSelectModel"
-        />
+        >
+          <template
+            v-if="$slots['composer-bar-left']"
+            #bar-left
+          >
+            <slot name="composer-bar-left"></slot>
+          </template>
+        </Composer>
         <!-- 地面态底部槽：常规问答页把示例问题放在输入卡下方 -->
         <slot
           name="ground-after"
@@ -190,6 +197,8 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const emit = defineEmits<{
+  /** 会话发起成功（sessionId 就位；宿主刷新历史列表用） */
+  (e: 'started'): void
   /** 会话终态上抛（宿主刷新业务数据用） */
   (e: 'finished', kind: 'finish' | 'error' | 'stopped'): void
   /** 正文出处链接被点（#doc-<id>）：原样上抛（含链接文字 locator），预览面与定位由宿主实现 */
@@ -201,6 +210,10 @@ const wb = reactive(useAgentWorkbench({
   scope: () => ({ label: props.scope?.label, payload: props.scope?.payload }),
   onTerminal: (kind) => emit('finished', kind)
 }))
+
+watch(() => wb.sessionId, (id, old) => {
+  if (id && !old) emit('started')
+})
 
 // ==================== 模型切换（入口＝Composer 里的模型名，点文字出候选列表） ====================
 
