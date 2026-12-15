@@ -131,9 +131,9 @@ export const sessionEvents = (sessionId: string, sinceSeq: number) =>
 export const sessionActive = (agentKey?: string) =>
   get(buildGetApiByType('/sessions/active', agentApiType), { agentKey }, {}, false, false, false)
 
-// 会话整体评价（like/dislike，空=取消；feedback 收集反馈文本）
-export const sessionRate = (sessionId: string, rating: string, feedback?: string) =>
-  post(buildPostApiByType(`/session/${sessionId}/rate`, agentApiType), {}, { rating, feedback }, false)
+// 会话评价（like/dislike，空=取消；feedback 收集反馈文本；runIndex 携＝按轮评价，缺省＝会话级）
+export const sessionRate = (sessionId: string, rating: string, feedback?: string, runIndex?: number) =>
+  post(buildPostApiByType(`/session/${sessionId}/rate`, agentApiType), {}, { rating, feedback, runIndex }, false)
 
 // ==================== 会话附件（P0a 附件协议） ====================
 

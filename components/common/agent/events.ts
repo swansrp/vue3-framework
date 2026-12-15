@@ -10,13 +10,15 @@
  * | file_attached | 文件卡（payload file_id/name/size/mime → FileRef） |
  * | artifact | 产物下载卡（payload file_id/name/size/mime/format/url → AgentArtifact，P2a） |
  * | paused/resumed/guidance/answered/question/error | 状态条（按事件顺序平铺） |
- * | round_start/run_start/stage/finish/stopped | 不进消息流：轮次无独立语义，终态由 status 快照结论卡承载 |
+ * | finish | 单轮结论卡（每 run 一张，常驻消息流；2026-12-02 用户口径） |
+ * | round_start/run_start/stage/stopped | 不进消息流：run_start 另出用户气泡，其余轮次无独立语义 |
  *
  * 注意：本文件自持一份映射，不 import 旧对话组件的事件适配器（旧件是另一套视图模型
  * AssistantView，两模块无耦合）。
  */
 import { FRAMEWORK_TOOL_DIGEST_FIELDS, FRAMEWORK_TOOL_LABELS } from './labels'
 import { isNoiseLogLine } from './processLines'
+import { fmtDuration } from './fmt'
 import type {
   AgentArtifact,
   AgentEventFrame,
@@ -230,7 +232,13 @@ const STATUS_TONES: Record<string, AgentStatusItem['tone']> = {
   error: 'error'
 }
 
-const STATUS_TYPES = new Set<string>(['paused', 'resumed', 'guidance', 'answered', 'question', 'error'])
+/**
+ * 会进消息流的状态事件类型集合。
+ * 🔴 不含 `resumed`（2026-12-02 用户口径「会话已恢复，继续执行 没必要显示」）：恢复事实后端仍发事件
+ * （审计链 + 单测「续跑指令应入事件流」契约），但本轮真实输入已由 RUN_START 的用户气泡承载，
+ * 这行状态条不带新信息、只会造成重复噪音，故不进消息流。
+ */
+const STATUS_TYPES = new Set<string>(['paused', 'guidance', 'answered', 'question', 'error'])
 
 /**
  * 素材暂存态（startPaused 建后未起跑）的历史 PAUSED 帧：不是用户暂停，是上传附件前的内部形态——
@@ -253,6 +261,9 @@ export const buildAgentViewItems = (
 ): AgentViewItem[] => {
   const items: AgentViewItem[] = []
   const tools: AgentToolItem[] = []
+  /** 当前 run 起点/序号（finish 时算本轮耗时；2026-12-02 每轮结论卡常驻） */
+  let runStartedAt = 0
+  let runIndex = 0
 
   for (const ev of events || []) {
     if (!ev || typeof ev.type !== 'string') continue
@@ -265,8 +276,10 @@ export const buildAgentViewItems = (
         break
       }
       case 'run_start': {
-        // 首轮用户指令（payload.payload.instruction）：渲染为用户气泡，会话开场即能分清「我说的」
-        // 与模型后续输出（assistant 卡片）。无指令（纯素材发起）则不出开场气泡。
+        // 每轮用户输入（payload.payload.instruction；终态续跑由后端替换成本轮真实输入）：
+        // 渲染为用户气泡，会话开场即能分清「我说的」与模型后续输出。无指令（纯素材发起）则不出气泡
+        runStartedAt = ev.time || 0
+        runIndex += 1
         const inner = field(ev.payload, 'payload')
         const instruction = inner && typeof inner === 'object'
           ? String((inner as Record<string, unknown>)['instruction'] ?? '').trim() : ''
@@ -351,6 +364,22 @@ export const buildAgentViewItems = (
         if (text && !isNoiseLogLine(text) && !isNarrationNoise(text) && !isRoundMarker(text)) {
           items.push({ kind: 'log', id: `log-${ev.seq}`, seq: ev.seq, time: ev.time, text })
         }
+        break
+      }
+      case 'finish': {
+        // 每轮收口＝一张结论卡进流（2026-12-02 用户口径：结论框是每 run 的，不是 session 单卡）；
+        // 结论同时保留在历史里——续跑时旧结论不再被会话终态快照覆盖而消失
+        const sec = runStartedAt > 0 && (ev.time || 0) > runStartedAt
+          ? Math.round(((ev.time || 0) - runStartedAt) / 1000) : 0
+        items.push({
+          kind: 'conclusion',
+          id: `c-${ev.seq}`,
+          seq: ev.seq,
+          time: ev.time,
+          text: payloadText(ev.payload).trim(),
+          durationText: sec >= 1 ? fmtDuration(sec) : '',
+          round: runIndex || undefined
+        })
         break
       }
       default: {

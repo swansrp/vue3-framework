@@ -1,57 +1,10 @@
 <template>
   <div class="bidr-agent-workbench">
-    <!-- 左历史栏：新对话＋按 agent 过滤的历史问答（list 视图字段） -->
-    <aside class="bidr-agent-workbench__side">
-      <div class="bidr-agent-workbench__side-head">
-        <button
-          type="button"
-          class="bidr-agent-workbench__side-item"
-          @click="onNewConversation"
-        >
-          <CommentOutlined class="bidr-agent-workbench__side-icon" />
-          <span>新对话</span>
-        </button>
-        <!-- 宿主自定义侧栏菜单行（样式沿用 __side-item；Skills·插件等业务入口） -->
-        <slot name="side-menu"></slot>
-      </div>
-      <div class="bidr-agent-workbench__history-head">
-        最近
-      </div>
-      <div class="bidr-agent-workbench__history">
-        <div
-          v-if="wb.historyLoading"
-          class="bidr-agent-workbench__history-tip"
-        >
-          加载中…
-        </div>
-        <template v-else-if="wb.history.length > 0">
-          <button
-            v-for="item in wb.history"
-            :key="item.conversationId"
-            type="button"
-            class="bidr-agent-workbench__history-item"
-            :class="{ 'is-active': item.conversationId === activeConversationId }"
-            @click="onOpenConversation(item)"
-          >
-            <span
-              class="bidr-agent-workbench__history-title"
-              :title="item.title"
-            >{{ item.title }}</span>
-          </button>
-        </template>
-        <div
-          v-else
-          class="bidr-agent-workbench__history-empty"
-        >
-          暂无历史问答
-        </div>
-      </div>
-    </aside>
-
-    <!-- 主区：头部（scope chip＋会话态模型选择器＋宿主 #scope 槽）＋地面态/会话态切换 -->
+    <!-- 主区：头部（scope chip＋宿主 #scope 槽）＋地面态/会话态切换。
+         头部只在真有内容时渲染：空行会把会话面板整体顶下一行（2026-12 用户口径「往上提」） -->
     <div class="bidr-agent-workbench__main">
       <div
-        v-if="wb.sessionId || scopeLabel || $slots.scope"
+        v-if="scopeLabel || $slots.scope"
         class="bidr-agent-workbench__head"
       >
         <span
@@ -60,15 +13,6 @@
           :title="scopeLabel"
         >{{ scopeLabel }}</span>
         <span class="bidr-agent-workbench__head-spacer"></span>
-        <a-select
-          v-if="wb.sessionId && hasModelOptions"
-          class="bidr-agent-workbench__model"
-          size="small"
-          :value="wb.selectedModel"
-          :placeholder="wb.effectiveModel || '当前模型'"
-          :options="modelSelectOptions"
-          @change="onSelectModel"
-        />
         <!-- 宿主自绘选择面板透传缝（本期不用，槽先留） -->
         <slot name="scope"></slot>
       </div>
@@ -82,19 +26,22 @@
         :capabilities="wb.capabilities"
         :health="wb.health"
         :model="wb.effectiveModel"
+        :model-options="modelNames"
         :tool-labels="toolLabels"
         :initial-instruction="wb.initialInstruction"
+        :show-restart="showRestart"
         @finished="onPaneFinished"
         @restart="wb.restart"
+        @model-change="onSelectModel"
+        @doc-open="onDocOpen"
       />
 
-      <!-- 地面态：输入发起（模型选择器在 Composer bar-left 槽，models 非空才渲染） -->
+      <!-- 地面态：输入发起（模型切换入口＝Composer 里的模型名，点文字出候选列表） -->
       <div
         v-else
         class="bidr-agent-workbench__ground"
       >
-        <!-- 地面提示槽：宿主可用 #ground-intro="{ fill }" 自定义欢迎内容，
-             fill(text) 把文本回填到输入条（示例问题胶囊用）；缺省＝图标＋两行机制提示 -->
+        <!-- 地面提示槽：宿主可用 #ground-intro="{ fill }" 自定义欢迎内容，fill 回填输入条 -->
         <div class="bidr-agent-workbench__ground-hint">
           <slot
             name="ground-intro"
@@ -120,44 +67,100 @@
           :capabilities="wb.capabilities"
           :health="wb.health"
           :model="wb.effectiveModel"
+          :model-options="modelNames"
           show-health
           @send="wb.start"
           @files="wb.addFiles"
           @remove="wb.removeFile"
           @retry="wb.retryFile"
-        >
-          <template #bar-left>
-            <a-select
-              v-if="hasModelOptions"
-              class="bidr-agent-workbench__model"
-              size="small"
-              :value="wb.selectedModel"
-              :placeholder="wb.effectiveModel || '当前模型'"
-              :options="modelSelectOptions"
-              @change="onSelectModel"
-            />
-          </template>
-        </Composer>
-        <!-- 地面态底部槽：常规问答页把示例问题放在输入卡下方（全宽居中，随宿主样式） -->
+          @model-change="onSelectModel"
+        />
+        <!-- 地面态底部槽：常规问答页把示例问题放在输入卡下方 -->
         <slot
           name="ground-after"
           :fill="fillGroundInput"
         ></slot>
       </div>
     </div>
+
+    <!-- 右历史栏（右上角）：新对话＋历史问答（按 agent 过滤的 list 视图字段） -->
+    <aside class="bidr-agent-workbench__side">
+      <div class="bidr-agent-workbench__side-head">
+        <button
+          type="button"
+          class="bidr-agent-workbench__side-item"
+          @click="onNewConversation"
+        >
+          <CommentOutlined class="bidr-agent-workbench__side-icon" />
+          <span>新对话</span>
+        </button>
+        <!-- 宿主自定义侧栏菜单行（样式沿用 __side-item；Skills·插件等业务入口） -->
+        <slot name="side-menu"></slot>
+      </div>
+      <div class="bidr-agent-workbench__history-head">
+        最近
+      </div>
+      <div class="bidr-agent-workbench__history">
+        <div
+          v-if="wb.historyLoading"
+          class="bidr-agent-workbench__history-tip"
+        >
+          加载中…
+        </div>
+        <template v-else-if="wb.history.length > 0">
+          <div
+            v-for="item in wb.history"
+            :key="item.conversationId"
+            class="bidr-agent-workbench__history-row"
+          >
+            <button
+              type="button"
+              class="bidr-agent-workbench__history-item"
+              :class="{ 'is-active': item.conversationId === activeConversationId }"
+              @click="onOpenConversation(item)"
+            >
+              <span
+                class="bidr-agent-workbench__history-title"
+                :title="item.title"
+              >{{ item.title }}</span>
+              <span class="bidr-agent-workbench__history-meta">
+                <span>{{ formatHistoryTime(item.updateTime) }}</span>
+                <span v-if="item.messageCount != null">{{ item.messageCount }} 条</span>
+              </span>
+            </button>
+            <!-- 删除单条历史：悬停/触屏常显；独立按钮（不能嵌在条目 button 里） -->
+            <button
+              type="button"
+              class="bidr-agent-workbench__history-del"
+              title="删除这条历史"
+              @click.stop="onDeleteConversation(item)"
+            >
+              <DeleteOutlined />
+            </button>
+          </div>
+        </template>
+        <div
+          v-else
+          class="bidr-agent-workbench__history-empty"
+        >
+          暂无历史问答
+        </div>
+      </div>
+    </aside>
   </div>
 </template>
 
 <script lang="ts" setup>
 /**
- * AgentWorkbench —— 页面级「左历史栏＋单会话工作台」开箱形态（棒4，framework 通用件）
+ * AgentWorkbench —— 页面级「单会话工作台＋右历史栏」开箱形态（棒4，framework 通用件）
  *
  * 地面态＝Composer 发起（模型选择器在 bar-left 槽）；会话态＝AgentPane 过程工作台。
  * 引擎在本目录 useAgentWorkbench（素材暂存链/发起/历史/在途找回/模型选择全套）。
  * 🔴 纯框架件：零业务常量；能力位驱动显隐；双宿主共享。样式统一在 styles.css（.bidr-agent-workbench 域）。
  */
-import { CommentOutlined, RobotOutlined } from '@ant-design/icons-vue'
-import { Modal } from 'ant-design-vue'
+import { CommentOutlined, DeleteOutlined, RobotOutlined } from '@ant-design/icons-vue'
+import { message, Modal } from 'ant-design-vue'
+import dayjs from 'dayjs'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 import AgentPane from './AgentPane.vue'
@@ -175,17 +178,22 @@ interface Props {
   historyPageSize?: number
   /** 地面态输入框占位（缺省走 Composer 自带文案；宿主可换成业务口吻） */
   composerPlaceholder?: string
+  /** 终态是否显示「重新发起」（缺省 true；工作台形态下与「新对话」重复，宿主可按业务关掉） */
+  showRestart?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   toolLabels: undefined,
   scope: undefined,
-  historyPageSize: 50
+  historyPageSize: 50,
+  showRestart: true
 })
 
 const emit = defineEmits<{
   /** 会话终态上抛（宿主刷新业务数据用） */
   (e: 'finished', kind: 'finish' | 'error' | 'stopped'): void
+  /** 正文出处链接被点（#doc-<id>）：原样上抛（含链接文字 locator），预览面与定位由宿主实现 */
+  (e: 'docOpen', docId: string, locator?: string): void
 }>()
 
 const wb = reactive(useAgentWorkbench({
@@ -194,13 +202,12 @@ const wb = reactive(useAgentWorkbench({
   onTerminal: (kind) => emit('finished', kind)
 }))
 
-// ==================== 模型选择器（棒3 契约：models 未配不渲染） ====================
+// ==================== 模型切换（入口＝Composer 里的模型名，点文字出候选列表） ====================
 
-const hasModelOptions = computed(() => (wb.modelInfo.models?.length ?? 0) > 0)
-const modelSelectOptions = computed(() =>
-  (wb.modelInfo.models || []).map(m => ({ label: m, value: m })))
+/** 可切换候选模型：转发引擎（./useAgentModel 单源）；空＝模型名只作展示小字，不可点 */
+const modelNames = computed<string[]>(() => wb.modelNames)
 
-const onSelectModel = (value: any) => {
+const onSelectModel = (value: string) => {
   void wb.selectModel(String(value ?? ''))
 }
 
@@ -219,6 +226,40 @@ const onNewConversation = () => {
   wb.resetPanel()
 }
 
+/** 出处链接点击转发：把「文档 id + 链接文字（可带“引号定位”）」一并交给宿主预览面 */
+const onDocOpen = (docId: string, locator?: string) => {
+  emit('docOpen', docId, locator)
+}
+
+/** 删除单条历史：确认后调后端（仅本人），打开中的那条一并回地面态 */
+const onDeleteConversation = (item: { conversationId: string; title: string }) => {
+  Modal.confirm({
+    title: '删除历史问答',
+    content: `「${item.title}」删除后不可恢复，是否继续？`,
+    okText: '删除',
+    okType: 'danger',
+    cancelText: '取消',
+    onOk: async () => {
+      try {
+        await wb.removeConversation(item.conversationId)
+        if (activeConversationId.value === item.conversationId) {
+          activeConversationId.value = null
+          wb.resetPanel()
+        }
+        message.success('已删除')
+      } catch (e: any) {
+        message.error(e?.message || '删除失败，请稍后重试')
+      }
+    }
+  })
+}
+
+/** updateTime 毫秒时间戳 → 短格式；字符串（后端已格式化）原样展示 */
+const formatHistoryTime = (t?: number | string | null) => {
+  if (t == null || t === '') return ''
+  if (typeof t === 'number') return dayjs(t).format('MM-DD HH:mm')
+  return String(t)
+
 /** 宿主侧桥（2026-12-14 追加，纯加法）：外层左菜单接管历史列表与「新对话」时用；
  *  不提供任何内部状态写口，只暴露动作与只读列表。 */
 defineExpose({
@@ -231,6 +272,7 @@ defineExpose({
 /** 地面提示槽回填：示例问题点选即写入输入条（不自动发送，用户可改） */
 const fillGroundInput = (text: string) => {
   wb.input = String(text ?? '')
+}
 }
 
 // ==================== 作用域变更缝 ====================

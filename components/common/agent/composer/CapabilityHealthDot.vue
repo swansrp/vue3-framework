@@ -31,6 +31,18 @@
         <span class="bidr-agent-health__label">{{ item.label }}</span>
         <span class="bidr-agent-health__note">{{ item.note }}</span>
       </div>
+      <!-- 未接线（宿主没装配这条腿）＝灰行明说，别让清单「少一行」被当成「一切正常」：
+           12-02 用户点破「那个能力点没有体现这个」——缺项静默消失正是原设计盲区。
+           不计红点：没接线是部署形态不是故障，红点仍只由「声明在但探活失败」触发 -->
+      <div
+        v-for="item in offItems"
+        :key="item.label"
+        class="bidr-agent-health__item is-off"
+      >
+        <span class="bidr-agent-health__mark">—</span>
+        <span class="bidr-agent-health__label">{{ item.label }}</span>
+        <span class="bidr-agent-health__note">{{ item.note }}</span>
+      </div>
     </div>
   </div>
 </template>
@@ -111,12 +123,30 @@ const items = computed<CapabilityItem[]>(() => {
   return list
 })
 
-/** 绿点两态：任一声明能力不可用＝红，否则绿（health 缺席＝全绿兼容） */
+/**
+ * 未接线说明行（12-02 用户「那个能力点没有体现这个」）：产物导出腿要 gotenberg 转换腿＋对象存储
+ * 同时在场，宿主没配 `tool.gotenberg.base-url` 时 core 连能力位都不声明 ⇒ 原清单是<b>整行消失</b>，
+ * 用户看不出是「没接」还是「坏了」。这里补一行灰字把它显式化。
+ * 前提＝文件面总开关是开的（capabilities 非空）——capabilities 全空＝整个文件面未启用，
+ * 那时圆点本就不渲染（`v-if="items.length"`），不新增噪音。
+ */
+const offItems = computed<CapabilityItem[]>(() => {
+  const list: CapabilityItem[] = []
+  if (capabilityList.value.length > 0 && !capabilityList.value.includes(AGENT_CAPABILITY.ARTIFACTS_DOC)) {
+    list.push({ label: '产物导出', ok: true, note: '未接入（宿主未配置文档转换服务）' })
+  }
+  return list
+})
+
+/** 绿点两态：任一声明能力不可用＝红，否则绿（health 缺席＝全绿兼容；未接线不算红＝部署形态非故障） */
 const dotState = computed<'ok' | 'bad'>(() => (items.value.some(item => !item.ok) ? 'bad' : 'ok'))
 
 const dotTitle = computed(() => {
   const bad = items.value.filter(item => !item.ok).length
-  return bad === 0 ? '能力全部可用（点开查看清单）' : `有 ${bad} 项能力不可用（点开查看）`
+  if (bad > 0) return `有 ${bad} 项能力不可用（点开查看）`
+  // 全绿但有条腿没接线：标题也要说出口，否则鼠标扫过圆点得到的仍是「一切正常」
+  if (offItems.value.length > 0) return `${offItems.value.map(item => item.label).join('、')}未接入（点开查看）`
+  return '能力全部可用（点开查看清单）'
 })
 
 // ==================== 清单开合＋点外部收起 ====================
