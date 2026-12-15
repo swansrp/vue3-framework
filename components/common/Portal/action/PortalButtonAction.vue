@@ -63,7 +63,7 @@
     </a-space>
     <!-- endregion 左侧按钮区 -->
     <!-- region 右侧按钮区 -->
-    <a-space>
+    <a-space class="portal-button-right">
       <slot name="right-btns"></slot>
       <a-tooltip
         v-if="!config.plain && config.advancedSearchButton"
@@ -208,6 +208,11 @@ const { config, advancedCondition } = toRefs(prop)
   display: flex;
   justify-content: space-between;
   margin: 3px 20px 3px 15px;
+
+  // 左侧组为空时(深色表格 read-only+hide-refresh)它不渲染, 右侧组需自撑靠右
+  .portal-button-right {
+    margin-left: auto;
+  }
 
   // 浮球质感升级（better-ui ⑤）：功能与左右位置不动，纯视觉层
   // 常驻柔光让浮球从表格背景里浮出来；颜色走 design-tokens 的 --accent 随主题自适应

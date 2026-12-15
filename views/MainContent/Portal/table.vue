@@ -894,7 +894,6 @@ onMounted(() => {
               :page-size="50"
               :table-id="entry.portalName"
               advance
-              hide-admin-jump
               hide-refresh
               hide-row-selection
               multi-header

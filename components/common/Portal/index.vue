@@ -274,8 +274,9 @@
           <!-- 运行态 → 配置页快捷入口(小齿轮, 固定最右; 权限=配置页菜单可见; portalConfig 直传场景 tableId 非真实 portal 不显示) -->
           <template #right-btns-end>
             <portal-admin-jump
-              v-if="!props.hideAdminJump && props.tableId && !props.portalConfig"
-              :portal-name="props.tableId"
+              v-if="!props.hideAdminJump && adminJumpPortalNameResolved && !props.portalConfig"
+              :portal-name="adminJumpPortalNameResolved"
+              :table-code="props.adminJumpTableCode || ''"
             />
           </template>
         </portal-button-action>
@@ -1103,6 +1104,10 @@ const props = withDefaults(defineProps<{
     popupContainer?: Function
     /** 隐藏「配置」快捷入口(运行态→配置页): 外壳已提供入口/配置预览/钻取抽屉等内嵌场景使用 */
     hideAdminJump?: boolean
+    /** 配置直达齿轮的 portalName 覆盖(深色外壳多页签/透视场景) */
+    adminJumpPortalName?: string
+    /** 配置直达齿轮的 tableCode 覆盖(透视页直达「报表配置」) */
+    adminJumpTableCode?: string
   }>(),
   {
     baseDomain: '/' + name,
@@ -1172,7 +1177,9 @@ const props = withDefaults(defineProps<{
     // 否则「未传即用配置」的三态覆盖逻辑会永远拿到 false 而忽略后端配置
     showFilterPanel: undefined as unknown as boolean,
     filterPanelExpanded: undefined as unknown as boolean,
-    hideAdminJump: false
+    hideAdminJump: false,
+    adminJumpPortalName: undefined,
+    adminJumpTableCode: undefined
   })
 const emit = defineEmits<{
   (e: 'configLoaded', config: any, columnArray: any, columns: any, bindTabs: any): void
@@ -1181,6 +1188,8 @@ const emit = defineEmits<{
   (e: 'expand', expanded: boolean, record: any): void
   (e: 'dataChanged'): void
 }>()
+/** 配置直达齿轮目标: 外壳可显式覆盖(多Tab当前页/透视表), 缺省用本表 tableId */
+const adminJumpPortalNameResolved = computed(() => props.adminJumpPortalName || props.tableId)
 const slots = useSlots()
 const {
   data, columnFilter, downloadFileName, rowSelectProps, hideAssociation, hideRowSelection,

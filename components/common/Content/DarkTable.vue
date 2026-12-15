@@ -25,17 +25,6 @@
         <div class="dark-dialog">
           <div class="title">
             {{ props.title || router.currentRoute.value.meta.title }}
-            <!-- 运行态 → 配置页快捷入口(小齿轮; 无配置页菜单权限时不渲染) -->
-            <span
-              v-if="jumpPortalName"
-              class="title-admin-jump"
-            >
-              <portal-admin-jump
-                theme="dark"
-                :portal-name="jumpPortalName"
-                :table-code="jumpTableCode"
-              />
-            </span>
           </div>
           <div class="dialog-info">
             <!-- table 插槽: 外部自定义表格区(如多 Tab 页面), 未传时按 tableMode 走默认渲染 -->
@@ -60,7 +49,8 @@
               :select-column-condition="selectColumnCondition"
               :show-loading="showLoading"
               :table-id="tableId"
-              hide-admin-jump
+              :admin-jump-portal-name="jumpPortalName"
+              :admin-jump-table-code="jumpTableCode"
               hide-refresh
               hide-row-selection
               read-only
@@ -98,7 +88,6 @@ import { Ref } from 'vue'
 
 import { PortalTableVO } from '@/framework/apis/portal/table'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
-import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { QuerySortType } from '@/framework/components/common/Portal/type'
 import PivotTable from '@/framework/views/MainContent/Portal/pivot.vue'
 
@@ -298,7 +287,6 @@ onMounted(() => {
   overflow: hidden;
 
   .title {
-    position: relative;
     line-height: 35px;
     color: #fff;
     font-size: 35px;
@@ -310,14 +298,6 @@ onMounted(() => {
     display: flex;
     justify-content: center;
     font-family: 'Noto Sans SC', serif;
-  }
-
-  .title-admin-jump {
-    position: absolute;
-    top: 50%;
-    right: 12px;
-    transform: translateY(-50%);
-    display: inline-flex;
   }
 
   .dialog-info {
