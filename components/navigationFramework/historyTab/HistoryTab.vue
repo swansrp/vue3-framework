@@ -184,7 +184,9 @@ const changeActivateKey = (key: string | number) => {
   color: var(--ln-text-strong);
 }
 .tab-item.tab-active .tab-title {
-  color: var(--nav-selected-color, #fff);
+  /* 选中页签是主题色实底 ⇒ 文字必须走独立白字令牌：--nav-selected-color 是侧栏浅底 pill 的语义，
+     浅色主题里是深蓝（墨枢 #0049b0），压在实底上会隐形（2026-12-14 用户点名） */
+  color: var(--history-tab-active-color, #fff);
   font-weight: 550;
 }
 

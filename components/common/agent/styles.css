@@ -2398,7 +2398,7 @@
   --shadow-card: 0 1px 2px rgba(16, 24, 40, 0.04), 0 8px 24px rgba(37, 99, 235, 0.07);
   display: flex;
   align-items: stretch;
-  gap: 14px;
+  gap: 0;
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -2410,68 +2410,98 @@
   display: flex;
   flex-shrink: 0;
   flex-direction: column;
-  gap: 10px;
-  width: 280px;
+  gap: 4px;
+  width: 240px;
   min-height: 0;
+  padding: 12px 10px;
+  background: var(--bg-secondary, #f7f8fa);
+  border-right: 1px solid var(--border-subtle, #f0f0f0);
+}
+
+/* 侧栏菜单行（新对话／宿主注入的 Skills·插件等）：图标＋文字，透明底，悬停浅灰 */
+.bidr-agent-workbench__side-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-primary, #262626);
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+@media (hover: hover) {
+  .bidr-agent-workbench__side-item:hover {
+    background: var(--bg-hover, rgba(15, 23, 42, 0.05));
+  }
+}
+
+.bidr-agent-workbench__side-icon {
+  font-size: 15px;
+}
+
+/* 分组小标题：常驻不滚（滚动只发生在列表内层） */
+.bidr-agent-workbench__history-head {
+  flex: none;
+  padding: 8px 10px 0;
+  font-size: 12px;
+  color: var(--text-tertiary, #bfbfbf);
 }
 
 .bidr-agent-workbench__history {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   min-height: 0;
-  padding: 2px;
+  padding: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .bidr-agent-workbench__history-item {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
   width: 100%;
-  padding: 10px 12px;
+  height: 34px;
+  padding: 0 10px;
   font: inherit;
   text-align: left;
-  background: var(--bg-elevated, #fff);
-  border: 1px solid var(--border-subtle, #f0f0f0);
-  border-radius: 10px;
+  background: transparent;
+  border: none;
+  border-radius: 8px;
   cursor: pointer;
-  transition: border-color 0.15s, background 0.15s;
+  transition: background 0.15s;
 }
 
 @media (hover: hover) {
   .bidr-agent-workbench__history-item:hover {
     background: var(--accent-subtle, rgba(37, 99, 235, 0.04));
-    border-color: var(--accent-mid, rgba(37, 99, 235, 0.35));
   }
 }
 
-.bidr-agent-workbench__history-item:active {
-  transform: scale(0.99);
-}
-
-/* 打开中＝soft 底＋族色边（与面板选中语义同拍） */
+/* 打开中＝soft 底（与面板选中语义同拍） */
 .bidr-agent-workbench__history-item.is-active {
   background: var(--accent-tint, #e8f1fe);
-  border-color: var(--accent, #2563eb);
+}
+
+.bidr-agent-workbench__history-item.is-active .bidr-agent-workbench__history-title {
+  color: var(--accent, #2563eb);
 }
 
 .bidr-agent-workbench__history-title {
   overflow: hidden;
-  font-size: 13px;
+  font-size: 14px;
   color: var(--text-primary, #262626);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.bidr-agent-workbench__history-meta {
-  display: flex;
-  gap: 8px;
-  font-size: 11px;
-  color: var(--text-tertiary, #bfbfbf);
-  font-variant-numeric: tabular-nums;
 }
 
 .bidr-agent-workbench__history-empty,
@@ -2498,6 +2528,7 @@
   align-items: center;
   gap: 10px;
   min-height: 28px;
+  padding: 10px 16px 0;
 }
 
 .bidr-agent-workbench__head-spacer {
@@ -2532,6 +2563,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
+  align-items: center;
   gap: 18px;
   justify-content: center;
   min-height: 0;
@@ -2565,8 +2597,10 @@
   color: var(--text-tertiary, #bfbfbf);
 }
 
-/* Composer 自带 margin: 8px 12px（面板内嵌口径），工作台地面态改满宽平铺 */
+/* Composer 自带 margin: 8px 12px（面板内嵌口径），工作台地面态改满宽平铺；
+   上限对齐通用问答页的居中输入卡（chatglm/豆包同型），超宽屏不再通栏 */
 .bidr-agent-workbench__composer {
   width: 100%;
+  max-width: 780px;
   margin: 0;
 }

@@ -3,19 +3,27 @@
     <!-- 左历史栏：新对话＋按 agent 过滤的历史问答（list 视图字段） -->
     <aside class="bidr-agent-workbench__side">
       <div class="bidr-agent-workbench__side-head">
-        <a-button
-          type="primary"
-          block
+        <button
+          type="button"
+          class="bidr-agent-workbench__side-item"
           @click="onNewConversation"
         >
-          新对话
-        </a-button>
+          <CommentOutlined class="bidr-agent-workbench__side-icon" />
+          <span>新对话</span>
+        </button>
+        <!-- 宿主自定义侧栏菜单行（样式沿用 __side-item；Skills·插件等业务入口） -->
+        <slot name="side-menu"></slot>
+      </div>
+      <div class="bidr-agent-workbench__history-head">
+        最近
       </div>
       <div class="bidr-agent-workbench__history">
         <div
           v-if="wb.historyLoading"
           class="bidr-agent-workbench__history-tip"
-        >加载中…</div>
+        >
+          加载中…
+        </div>
         <template v-else-if="wb.history.length > 0">
           <button
             v-for="item in wb.history"
@@ -29,22 +37,23 @@
               class="bidr-agent-workbench__history-title"
               :title="item.title"
             >{{ item.title }}</span>
-            <span class="bidr-agent-workbench__history-meta">
-              <span>{{ formatHistoryTime(item.updateTime) }}</span>
-              <span v-if="item.messageCount != null">{{ item.messageCount }} 条</span>
-            </span>
           </button>
         </template>
         <div
           v-else
           class="bidr-agent-workbench__history-empty"
-        >暂无历史问答</div>
+        >
+          暂无历史问答
+        </div>
       </div>
     </aside>
 
     <!-- 主区：头部（scope chip＋会话态模型选择器＋宿主 #scope 槽）＋地面态/会话态切换 -->
     <div class="bidr-agent-workbench__main">
-      <div class="bidr-agent-workbench__head">
+      <div
+        v-if="wb.sessionId || scopeLabel || $slots.scope"
+        class="bidr-agent-workbench__head"
+      >
         <span
           v-if="scopeLabel"
           class="bidr-agent-workbench__scope-chip"
@@ -84,14 +93,22 @@
         v-else
         class="bidr-agent-workbench__ground"
       >
+        <!-- 地面提示槽：宿主可用 #ground-intro="{ fill }" 自定义欢迎内容，
+             fill(text) 把文本回填到输入条（示例问题胶囊用）；缺省＝图标＋两行机制提示 -->
         <div class="bidr-agent-workbench__ground-hint">
-          <RobotOutlined class="bidr-agent-workbench__ground-icon" />
-          <p>输入内容发起会话</p>
-          <span>可拖入附件补充素材；发起后这里展示执行过程，结束后可继续追问</span>
+          <slot
+            name="ground-intro"
+            :fill="fillGroundInput"
+          >
+            <RobotOutlined class="bidr-agent-workbench__ground-icon" />
+            <p>输入内容发起会话</p>
+            <span>可拖入附件补充素材；发起后这里展示执行过程，结束后可继续追问</span>
+          </slot>
         </div>
         <Composer
-          class="bidr-agent-workbench__composer"
           v-model:text="wb.input"
+          class="bidr-agent-workbench__composer"
+          :placeholder="composerPlaceholder"
           status=""
           :waiting-question="false"
           :disabled="false"
@@ -121,6 +138,11 @@
             />
           </template>
         </Composer>
+        <!-- 地面态底部槽：常规问答页把示例问题放在输入卡下方（全宽居中，随宿主样式） -->
+        <slot
+          name="ground-after"
+          :fill="fillGroundInput"
+        ></slot>
       </div>
     </div>
   </div>
@@ -134,9 +156,8 @@
  * 引擎在本目录 useAgentWorkbench（素材暂存链/发起/历史/在途找回/模型选择全套）。
  * 🔴 纯框架件：零业务常量；能力位驱动显隐；双宿主共享。样式统一在 styles.css（.bidr-agent-workbench 域）。
  */
-import { RobotOutlined } from '@ant-design/icons-vue'
+import { CommentOutlined, RobotOutlined } from '@ant-design/icons-vue'
 import { Modal } from 'ant-design-vue'
-import dayjs from 'dayjs'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 
 import AgentPane from './AgentPane.vue'
@@ -152,6 +173,8 @@ interface Props {
   scope?: { label?: string; payload?: Record<string, any> }
   /** 历史列表条数（缺省 50，新→旧） */
   historyPageSize?: number
+  /** 地面态输入框占位（缺省走 Composer 自带文案；宿主可换成业务口吻） */
+  composerPlaceholder?: string
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -196,11 +219,18 @@ const onNewConversation = () => {
   wb.resetPanel()
 }
 
-/** updateTime 毫秒时间戳 → 短格式；字符串（后端已格式化）原样展示 */
-const formatHistoryTime = (t?: number | string | null) => {
-  if (t == null || t === '') return ''
-  if (typeof t === 'number') return dayjs(t).format('MM-DD HH:mm')
-  return String(t)
+/** 宿主侧桥（2026-12-14 追加，纯加法）：外层左菜单接管历史列表与「新对话」时用；
+ *  不提供任何内部状态写口，只暴露动作与只读列表。 */
+defineExpose({
+  newConversation: onNewConversation,
+  openConversation: (item: { conversationId: string }) => onOpenConversation(item),
+  history: () => wb.history,
+  historyLoading: () => wb.historyLoading
+})
+
+/** 地面提示槽回填：示例问题点选即写入输入条（不自动发送，用户可改） */
+const fillGroundInput = (text: string) => {
+  wb.input = String(text ?? '')
 }
 
 // ==================== 作用域变更缝 ====================

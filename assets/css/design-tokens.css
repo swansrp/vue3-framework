@@ -734,6 +734,8 @@
   --history-tab-bg: #f4f5f7;
   --history-tab-shadow: 0 -1px 0 #dfe1e6;
   --history-tab-active-shadow: 0 -1px 0 #dfe1e6;
+  /* 选中页签（主题色实底）上的文字：白字（--nav-selected-color 在本主题是深蓝，不可复用） */
+  --history-tab-active-color: #ffffff;
   --loading-mask: rgba(9, 30, 66, 0.54);
   --header-title-color: #172b4d;
   --header-user-text: #172b4d;

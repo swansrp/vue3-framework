@@ -2,8 +2,9 @@
  * antd ThemeConfig 构建器 —— 按 data-theme 返回 ConfigProvider 的 theme 映射。
  *
  * 【范围纪律】plsintec / plsintecDark 带完整 token 映射（正源＝docs/plsintec-ui-tokens.md）；
- * oceanBlue（U134）带主色 token（海蓝系统主色，epc 默认主题）；其余主题
- * （mokShu/indigo/…/共享 dark）一律保持历史行为＝仅配 algorithm，不动观感。
+ * oceanBlue（U134）带主色 token（海蓝系统主色，epc 默认主题）；
+ * mokShu（2026-12-14 补）带主色三件套（品牌蓝 #0049B0，与 design-tokens 的 --accent 同源，
+ * 此前只配 algorithm ⇒ 按钮等 antd 组件仍显 antd 默认蓝）；其余主题保持历史行为＝仅配 algorithm。
  *
  * 【4.2.6 版本约束】（落码前对照 node_modules 类型核实过）
  * - 基础文字 token 名是 colorText / colorTextHeading，没有 colorTextPrimary；
@@ -99,6 +100,20 @@ export function buildAntdTheme(themeId: ThemeId): ThemeConfig {
         colorBgContainer: '#13223a',
         colorBgElevated: '#16283f',
         colorBgLayout: '#0d1a29'
+      }
+    }
+  }
+
+  // mokShu（墨枢）：主色三件套对齐 design-tokens 的品牌蓝 #0049b0——
+  // 此前只配 algorithm，antd 按钮/链接仍用默认 #1677ff（2026-12-14 用户点名「button 的 primary 颜色不对」）
+  if (themeId === 'mokShu') {
+    return {
+      algorithm: antdTheme.defaultAlgorithm,
+      token: {
+        colorPrimary: '#0049b0',
+        colorInfo: '#0049b0',
+        colorLink: '#0049b0',
+        controlOutline: 'rgba(0, 73, 176, 0.2)'
       }
     }
   }
