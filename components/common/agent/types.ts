@@ -353,3 +353,23 @@ export const parseChatOption = (opt: string): ChatOptionView => {
   }
   return { key: '', label: raw, desc: '', raw }
 }
+
+// ==================== 对话历史（通用列表/项目文件夹） ====================
+
+/** 对话历史条目（GET /agent/conversations 视图字段映射） */
+export interface AgentConversationHistoryItem {
+  conversationId: string
+  title: string
+  /** 毫秒时间戳（用于排序；缺省 0） */
+  updateTime?: number | null
+  pinned?: boolean
+  folderId?: string | null
+  messageCount?: number | null
+}
+
+/** 对话项目/文件夹条目（GET /agent/conversation-folders） */
+export interface AgentConversationHistoryFolder {
+  folderId: string
+  name: string
+  createTime?: number
+}
