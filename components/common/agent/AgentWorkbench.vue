@@ -272,6 +272,7 @@ const formatHistoryTime = (t?: number | string | null) => {
   if (t == null || t === '') return ''
   if (typeof t === 'number') return dayjs(t).format('MM-DD HH:mm')
   return String(t)
+}
 
 /** 宿主侧桥（2026-12-14 追加，纯加法）：外层左菜单接管历史列表与「新对话」时用；
  *  不提供任何内部状态写口，只暴露动作与只读列表。 */
@@ -285,7 +286,6 @@ defineExpose({
 /** 地面提示槽回填：示例问题点选即写入输入条（不自动发送，用户可改） */
 const fillGroundInput = (text: string) => {
   wb.input = String(text ?? '')
-}
 }
 
 // ==================== 作用域变更缝 ====================
