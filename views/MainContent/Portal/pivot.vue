@@ -18,7 +18,7 @@ import {
   PortalTableVO
 } from '@/framework/apis/portal/table'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
-import { AUTO_UUID_ROW_KEY, PIVOT_SUBTOTAL_PREFIX } from '@/framework/components/common/Portal/constant'
+import { AUTO_UUID_ROW_KEY, isDrillTableDisabled, PIVOT_SUBTOTAL_PREFIX } from '@/framework/components/common/Portal/constant'
 import PortalColumnCondition from '@/framework/components/common/Portal/table/PortalColumnCondition.vue'
 import { ColumnType, FIELD_TYPE, FILTER_TYPE } from '@/framework/components/common/Portal/type'
 import { getTextWidth, HEADER_ICON_PAD_FILTER, HEADER_ICON_PAD_SORT } from '@/framework/components/common/Portal/utils'
@@ -1594,6 +1594,8 @@ const drillCondition = ref<ConditionListType>({ conditionList: [] })
 /** 钻取目标表格配置(本表配了 drillTableCode 且解析成功时非空): 抽屉内容据此改挂下级透视报表 */
 const drillTarget = ref<PortalTableVO | null>(null)
 const drillTargetCache = new Map<string, PortalTableVO>()
+/** 整表配置了「禁止钻取」哨兵: 聚合/汇总单元格一律不可点击、不开抽屉(列级钻取配置也不生效) */
+const tableDrillDisabled = computed(() => isDrillTableDisabled(props.portalTableConfig.drillTableCode))
 
 /** 下传给抽屉内嵌透视的钻取链 = 外层链 + 本表编码(本表编码缺失时不下传, 防环退化为仅外层链) */
 const nextDrillChain = computed(() => {
@@ -1608,7 +1610,7 @@ const nextDrillChain = computed(() => {
 const resolveDrillTargetByCode = async (code?: string): Promise<PortalTableVO | null> => {
   const targetCode = code?.trim()
   const selfCode = props.portalTableConfig.tableCode || ''
-  if (!targetCode || targetCode === selfCode || props.drillChain.includes(targetCode)) {
+  if (!targetCode || isDrillTableDisabled(targetCode) || targetCode === selfCode || props.drillChain.includes(targetCode)) {
     return null
   }
   const cached = drillTargetCache.get(targetCode)
@@ -1816,6 +1818,9 @@ const buildGroupLabel = (rawRow: any) => {
 
 /** 点击度量单元格: 打开底部抽屉展示该单元格对应的明细数据(本格配了钻取目标时改挂下级透视报表) */
 const openDrill = async (record: any, index: number, key: string) => {
+  if (tableDrillDisabled.value) {
+    return
+  }
   // 原始行必须取 record 携带的引用: sortedRows 本地排序后渲染行序 ≠ rows 后端返回序,
   // 按渲染 index 反查 rows 会取错行(点 level 1 的单元格, 钻取条件却拼成 level 3)
   const rawRow = record?.[RAW_ROW_REF_KEY]
@@ -1891,6 +1896,9 @@ const openDrill = async (record: any, index: number, key: string) => {
 
 /** 点击汇总行单元格: 只拼 ①+②(不带行维度), 即该透视列的全部明细(本格配了钻取目标时改挂下级透视报表) */
 const openSummaryDrill = async (key: string) => {
+  if (tableDrillDisabled.value) {
+    return
+  }
   // 列级钻取目标同单元格口径: pivotRow 总计只对应度量, row 布局汇总只对应透视列, col 布局两者都有
   let columnCode = ''
   if (isPivotInRow.value) {
@@ -2152,7 +2160,7 @@ onMounted(() => {
       >
         <span
           v-if="cellRecord(cellSlot)?.[key] !== '' && cellRecord(cellSlot)?.[key] != null"
-          class="pivot-drill-cell"
+          :class="tableDrillDisabled ? undefined : 'pivot-drill-cell'"
           :style="{ display: 'block', textAlign: cellAlign(cellSlot), fontWeight: cellRecord(cellSlot)?.[PIVOT_SUBTOTAL_KEY] ? 600 : undefined }"
           @click="openDrill(cellRecord(cellSlot), cellIndex(cellSlot), key)"
         >{{ cellRecord(cellSlot)?.[key] }}</span>
@@ -2173,7 +2181,7 @@ onMounted(() => {
         <div :style="{ textAlign: 'center' }">
           <span
             v-if="cellValue(summarySlot) !== '--' && cellValue(summarySlot) != null"
-            class="pivot-drill-cell"
+            :class="tableDrillDisabled ? undefined : 'pivot-drill-cell'"
             @click="openSummaryDrill(key)"
           >{{ cellValue(summarySlot) }}</span>
           <span v-else>--</span>

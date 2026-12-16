@@ -995,6 +995,16 @@
           {{ drillModal.scope === 'measure' ? '不单独配置（跟随整表钻取目标）' : '不钻取（默认：点单元格打开本表明细行）' }}
         </a-radio>
         <a-radio
+          v-if="drillModal.scope === 'table'"
+          :value="DRILL_TABLE_CODE_DISABLED"
+          class="drill-candidate-radio"
+        >
+          <span class="drill-candidate-body">
+            <span class="drill-candidate-title">禁止钻取（单元格不可点击）</span>
+            <span class="drill-candidate-info">聚合单元格与汇总单元格均不可点击，不打开明细，也不跳转其他报表</span>
+          </span>
+        </a-radio>
+        <a-radio
           v-for="t in filteredDrillCandidates"
           :key="t.tableCode"
           :value="t.tableCode!"
@@ -1030,7 +1040,7 @@
           仅该度量列（无论配了几条条件各成一列）的单元格优先打开所选报表，并叠加本格条件；留空=跟随整表钻取目标。同一格透视列也配了钻取目标时以透视列为准；该度量的组内小计/合计列/总计行同样认这里配的目标。点「保存基础配置」生效。
         </template>
         <template v-else>
-          点本表任意单元格时打开所选报表，并叠加本格条件（行维度值/透视列条件/度量条件）；透视列/度量列可另配列级钻取目标覆盖本设置，列级悬空时回落到这里；所选报表可继续配钻取目标形成链，链尾不配则落到明细行。
+          点本表任意单元格时打开所选报表，并叠加本格条件（行维度值/透视列条件/度量条件）；透视列/度量列可另配列级钻取目标覆盖本设置，列级悬空时回落到这里；所选报表可继续配钻取目标形成链，链尾不配则落到明细行。选择「禁止钻取」时本表聚合/汇总单元格一律不可点击（列级钻取目标也不生效）。
         </template>
       </div>
       <template #footer>
@@ -1071,6 +1081,7 @@ import { pruneBlankConditions, useConditionModal } from './useConditionModal'
 import { updatePortalColumnOrder } from '@/framework/apis/portal/config'
 import { PivotMeasureVO, PortalTableVO, updatePortalTable } from '@/framework/apis/portal/table'
 import { ConditionType } from '@/framework/components/common/AdvancedSearch/type'
+import { DRILL_TABLE_CODE_DISABLED, isDrillTableDisabled } from '@/framework/components/common/Portal/constant'
 import PortalAdvancedSearchModal from '@/framework/components/common/Portal/modal/PortalAdvancedSearchModal.vue'
 import { strRemoveLF } from '@/framework/utils/common'
 // 聚合字段导出/导入用的 JSON 下载与读取(同报表配置导出导入同一套工具函数)
@@ -1567,6 +1578,7 @@ const filteredDrillCandidates = computed(() => {
 
 // 钻取按钮 tooltip 回显: 优先目标标题, 附编码便于核对
 const drillTargetLabel = (code: string): string => {
+  if (isDrillTableDisabled(code)) return '禁止钻取（单元格不可点击）'
   const target = (props.tableList || []).find((t) => t.tableCode === code)
   if (target?.title) return `${target.title} (${code})`
   return code
