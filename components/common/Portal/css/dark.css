@@ -203,10 +203,8 @@ html body .dark-content-layout .portal-table .surely-table-row {
     overflow-y: hidden !important;
 }
 
-:deep(.surely-table-header-scrollbar) {
-    width: 0 !important;
-    min-width: 0 !important;
-}
+/* 表头右侧纵向滚动条补偿带不可压 0：库按 scrollBarSize（默认 15px）给表头留补偿，
+   压 0 会让表头视口比表体宽 15px ⇒ 横向滚到最右时表头/表体竖线错位（2026-12-16 实测） */
 
 /*深色主题滚动条样式优化*/
 :deep(*::-webkit-scrollbar) {
