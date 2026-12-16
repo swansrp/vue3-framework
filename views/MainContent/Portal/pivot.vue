@@ -18,7 +18,7 @@ import {
   PortalTableVO
 } from '@/framework/apis/portal/table'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
-import { AUTO_UUID_ROW_KEY, isDrillTableDisabled, PIVOT_SUBTOTAL_PREFIX } from '@/framework/components/common/Portal/constant'
+import { AUTO_UUID_ROW_KEY, isDrillTableDisabled, PIVOT_COL_AFTER_START, PIVOT_SUBTOTAL_PREFIX } from '@/framework/components/common/Portal/constant'
 import PortalColumnCondition from '@/framework/components/common/Portal/table/PortalColumnCondition.vue'
 import { ColumnType, FIELD_TYPE, FILTER_TYPE } from '@/framework/components/common/Portal/type'
 import { getTextWidth, HEADER_ICON_PAD_FILTER, HEADER_ICON_PAD_SORT } from '@/framework/components/common/Portal/utils'
@@ -987,6 +987,11 @@ const portalColumns = computed(() => {
   const multiMeasure = measures.value.length > 1
   const hasPivot = hasPivotColumns.value
   let order = 2
+  // col 布局且度量配置了 colAfter 锚点: 聚合列按锚点插入行维度列之间(混排显示顺序);
+  // 未配置锚点的老报表保持"行维度在前、度量在后"零变化
+  const mixedColMode = !isMeasureInRow.value && !isPivotInRow.value &&
+    measures.value.some((m) => !!(m.colAfter || '').trim())
+  const dimCols: Array<{ field: string, col: ColumnType }> = []
   // 行维度只渲染显示字段(隐藏字段仍参与 group by，用于行粒度细化/筛选目标)
   for (const cfg of visibleGroupFieldConfigs.value) {
     const meta = columnMetaMap.value[cfg.field]
@@ -995,31 +1000,37 @@ const portalColumns = computed(() => {
     // Portal 弹性列机制见有列缺数字 width 会收手不降末列 ⇒ 富余宽度进此列，末列保持实测宽
     const elastic = meta?.width === 0
     const measured = measureColWidth(dimTitle, columnDisplayValues(cfg.field), 140, HEADER_ICON_PAD_SORT + HEADER_ICON_PAD_FILTER)
-    cols.push({
-      title: dimTitle,
-      dataIndex: cfg.field,
-      key: cfg.field,
-      ...(elastic
-        ? { minWidth: measured }
-        : {
-            // 配置宽度当下限：配宽的列不缩，内容更长的列在建列时一次撑足(不在挂载后就地改)
-            // 行维度表头常驻 排序双箭头+列搜索漏斗+放大镜, 图标带计入宽度
-            width: Math.max(meta?.width || 140, measured)
-          }),
-      // fixed 归一化为 'left': surely-vue 粘性定位按字符串比较("left"===fixed), 布尔 true 在部分路径不参与冻结计算;
-      // pivotRow 布局行维度恒左冻结(透视列部分=行标识); row 布局多层行表头同恒左冻结
-      fixed: (isPivotInRow.value || rowHeaderFrozen.value) ? 'left' : (cfg.fixed ? 'left' : false),
-      fieldType: FIELD_TYPE.INPUT,
-      tooltip: false,
-      order: order++,
-      editable: false,
-      sorter: false,
-      // 行维度列可列搜索: 打在聚合前(WHERE)，配了字典的走编码多选、否则走文本 LIKE
-      filterAble: true,
-      addShow: false,
-      editShow: false,
-      detailShow: false
-    } as ColumnType)
+    dimCols.push({
+      field: cfg.field,
+      col: {
+        title: dimTitle,
+        dataIndex: cfg.field,
+        key: cfg.field,
+        ...(elastic
+          ? { minWidth: measured }
+          : {
+              // 配置宽度当下限：配宽的列不缩，内容更长的列在建列时一次撑足(不在挂载后就地改)
+              // 行维度表头常驻 排序双箭头+列搜索漏斗+放大镜, 图标带计入宽度
+              width: Math.max(meta?.width || 140, measured)
+            }),
+        // fixed 归一化为 'left': surely-vue 粘性定位按字符串比较("left"===fixed), 布尔 true 在部分路径不参与冻结计算;
+        // pivotRow 布局行维度恒左冻结(透视列部分=行标识); row 布局多层行表头同恒左冻结
+        fixed: (isPivotInRow.value || rowHeaderFrozen.value) ? 'left' : (cfg.fixed ? 'left' : false),
+        fieldType: FIELD_TYPE.INPUT,
+        tooltip: false,
+        order: order++,
+        editable: false,
+        sorter: false,
+        // 行维度列可列搜索: 打在聚合前(WHERE)，配了字典的走编码多选、否则走文本 LIKE
+        filterAble: true,
+        addShow: false,
+        editShow: false,
+        detailShow: false
+      } as ColumnType
+    })
+  }
+  if (!mixedColMode) {
+    cols.push(...dimCols.map((d) => d.col))
   }
 
   if (isMeasureInRow.value) {
@@ -1213,48 +1224,82 @@ const portalColumns = computed(() => {
       c.order = idx + 2
     })
   } else {
-    // === col 模式(原逻辑): 行维度 + 透视列×度量 ===
-    const colItems: Array<{ path: string[]; col: ColumnType }> = []
-    for (const pv of effectivePivotColumns.value) {
+    // === col 模式: 默认行维度 + 透视列×度量; 配了 colAfter 锚点的度量按锚点插入行维度之间 ===
+    const makeCellItem = (pv: PortalPivotColumnVO, m: PivotMeasureVO): { path: string[]; col: ColumnType } => {
+      const cellKey = `${pv.itemValue}__${measureKey(m)}`
+      const cellTitle = multiMeasure || !hasPivot ? measureTitle(m.field, m.label) : pv.itemName
       const gp = parseGroupPath(pv)
+      const mp = parseGroupPath(m)
+      // 父链拼接(自外向内): 透视列父链 → 透视列名(多度量时叶子让位给度量名, 补进链里保层级) → 度量父链;
+      // 任一层配了路径就走壳列通路, 全空才平铺并让 displayGroupName 接管单层分组
+      const useExplicitPath = gp.length > 0 || mp.length > 0
+      // 透视列名段: itemName/itemValue 类型上均可选(真实透视列必有 itemValue), 都空就不出这一段,
+      // 不往父链里塞空串层级(空段会被壳列当成一层空分组)
+      const pvLabel = pv.itemName || pv.itemValue || ''
+      const path = useExplicitPath
+        ? [...gp, ...(multiMeasure && pvLabel ? [pvLabel] : []), ...mp]
+        : []
+      return {
+        path,
+        col: {
+          title: cellTitle,
+          dataIndex: cellKey,
+          key: cellKey,
+          // 统计列表头常驻 排序双箭头+列搜索漏斗+放大镜, 图标带计入宽度
+          width: measureColWidth(cellTitle, columnDisplayValues(cellKey), 120, HEADER_ICON_PAD_SORT + HEADER_ICON_PAD_FILTER),
+          fixed: m.fixed === true ? 'right' : (m.fixedLeft === true ? 'left' : false),
+          fieldType: FIELD_TYPE.NUMBER,
+          // 表头由库居中，数字右对齐会在列宽收紧后看着与表头错位 ⇒ 同向居中
+          contentAlign: 'center',
+          // 层级已由 path 壳列表达时不再写 displayGroupName，避免与按分组名包壳的通路叠加出多余一层
+          displayGroupName: !useExplicitPath && hasPivot && multiMeasure ? pv.itemName : undefined,
+          tooltip: false,
+          order: order++,
+          editable: false,
+          sorter: false,
+          // 统计列可列搜索: 打在聚合后(HAVING)，数字区间控件
+          filterAble: true,
+          addShow: false,
+          editShow: false,
+          detailShow: false
+        } as ColumnType
+      }
+    }
+    const colItems: Array<{ path: string[]; col: ColumnType }> = []
+    if (mixedColMode) {
+      const emitMeasuresAt = (anchor: string) => {
+        for (const m of measures.value) {
+          if ((m.colAfter || '').trim() === anchor) {
+            for (const pv of effectivePivotColumns.value) {
+              colItems.push(makeCellItem(pv, m))
+            }
+          }
+        }
+      }
+      emitMeasuresAt(PIVOT_COL_AFTER_START)
+      const dimColMap = new Map(dimCols.map((d) => [d.field, d.col]))
+      // 遍历全部行维度(含隐藏): 隐藏维度不渲染列, 但其后锚定的聚合列仍按该位置插入
+      for (const cfg of groupFieldConfigs.value) {
+        const dimCol = dimColMap.get(cfg.field)
+        if (dimCol) {
+          colItems.push({ path: [], col: dimCol })
+        }
+        emitMeasuresAt(cfg.field)
+      }
+      // 锚点为空/已失效(维度被删)的度量按度量顺序追加在末尾
+      const knownAnchors = new Set<string>([PIVOT_COL_AFTER_START, ...groupFieldConfigs.value.map((c) => c.field)])
       for (const m of measures.value) {
-        const cellKey = `${pv.itemValue}__${measureKey(m)}`
-        const cellTitle = multiMeasure || !hasPivot ? measureTitle(m.field, m.label) : pv.itemName
-        const mp = parseGroupPath(m)
-        // 父链拼接(自外向内): 透视列父链 → 透视列名(多度量时叶子让位给度量名, 补进链里保层级) → 度量父链;
-        // 任一层配了路径就走壳列通路, 全空才平铺并让 displayGroupName 接管单层分组
-        const useExplicitPath = gp.length > 0 || mp.length > 0
-        // 透视列名段: itemName/itemValue 类型上均可选(真实透视列必有 itemValue), 都空就不出这一段,
-        // 不往父链里塞空串层级(空段会被壳列当成一层空分组)
-        const pvLabel = pv.itemName || pv.itemValue || ''
-        const path = useExplicitPath
-          ? [...gp, ...(multiMeasure && pvLabel ? [pvLabel] : []), ...mp]
-          : []
-        colItems.push({
-          path,
-          col: {
-            title: cellTitle,
-            dataIndex: cellKey,
-            key: cellKey,
-            // 统计列表头常驻 排序双箭头+列搜索漏斗+放大镜, 图标带计入宽度
-            width: measureColWidth(cellTitle, columnDisplayValues(cellKey), 120, HEADER_ICON_PAD_SORT + HEADER_ICON_PAD_FILTER),
-            fixed: m.fixed === true ? 'right' : false,
-            fieldType: FIELD_TYPE.NUMBER,
-            // 表头由库居中，数字右对齐会在列宽收紧后看着与表头错位 ⇒ 同向居中
-            contentAlign: 'center',
-            // 层级已由 path 壳列表达时不再写 displayGroupName，避免与按分组名包壳的通路叠加出多余一层
-            displayGroupName: !useExplicitPath && hasPivot && multiMeasure ? pv.itemName : undefined,
-            tooltip: false,
-            order: order++,
-            editable: false,
-            sorter: false,
-            // 统计列可列搜索: 打在聚合后(HAVING)，数字区间控件
-            filterAble: true,
-            addShow: false,
-            editShow: false,
-            detailShow: false
-          } as ColumnType
-        })
+        if (!knownAnchors.has((m.colAfter || '').trim())) {
+          for (const pv of effectivePivotColumns.value) {
+            colItems.push(makeCellItem(pv, m))
+          }
+        }
+      }
+    } else {
+      for (const pv of effectivePivotColumns.value) {
+        for (const m of measures.value) {
+          colItems.push(makeCellItem(pv, m))
+        }
       }
     }
     if (colItems.some(it => it.path.length > 0)) {
@@ -1263,6 +1308,12 @@ const portalColumns = computed(() => {
       for (const it of colItems) {
         cols.push(it.col)
       }
+    }
+    if (mixedColMode) {
+      // 混排后统一按终序重编 order(Portal 按 order 排序, 壳列也补齐)
+      cols.forEach((c, idx) => {
+        c.order = idx + 2
+      })
     }
   }
   // 列宽已在上面按「表头 ∪ 显示值」定死，标记后 Portal 装载数据时不再逐格就地撑宽

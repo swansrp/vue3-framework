@@ -4,6 +4,8 @@ export const AUTO_UUID_ROW_KEY = 'auto_uuid_row_key'
 /** 整表钻取目标哨兵：真正禁止钻取（聚合/汇总单元格不可点击，不打开明细也不跳其他报表） */
 export const DRILL_TABLE_CODE_DISABLED = '__NO_DRILL__'
 export const isDrillTableDisabled = (code?: string | null): boolean => (code || '').trim() === DRILL_TABLE_CODE_DISABLED
+/** 聚合列显示位置锚点：插在全部行维度列之前（measure.colAfter 取值；缺省=排在全部行维度之后） */
+export const PIVOT_COL_AFTER_START = '__START__'
 /** 分组小计列 itemValue 前缀(树形-多层生成: 每个首层分组一条, 条件为 IN 组内叶子值) */
 export const PIVOT_SUBTOTAL_PREFIX = '_gt_'
 export const indexColumn = {

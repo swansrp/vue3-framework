@@ -429,6 +429,11 @@ html body .dark-content-layout .portal-table .surely-table-row {
     z-index: 1 !important;
 }
 
+/* 锁定的汇总行单元格需压过普通汇总格, 否则同 z-index 下会被后序滚动格盖住(看起来像总计行没锁定) */
+:deep(.surely-table-summary-cell-fixed-left), :deep(.surely-table-summary-cell-fixed-right) {
+    z-index: 3 !important;
+}
+
 :deep(.surely-table-summary-scrollbar) {
     border: none;
     z-index: 1 !important;

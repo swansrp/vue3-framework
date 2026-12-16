@@ -128,6 +128,10 @@ export interface PivotMeasureVO {
   ratioPercent?: boolean
   /** 是否右锁定(s-table 两边同时锁定会异常, 与行维度左锁定互斥) */
   fixed?: boolean
+  /** 聚合列左锁定(与行维度左锁同侧, 仅 col 布局生效; 需按列顺序处于左侧连续锁定前缀内) */
+  fixedLeft?: boolean
+  /** 聚合列显示位置锚点: '__START__'=行维度之前 / 某行维度字段名=插在该维度列之后 / 空=排在全部行维度之后(旧行为) */
+  colAfter?: string
   /**
    * 钻取时是否隐藏该度量列为 0/NULL 的明细行(仅 agg=sum 生效)
    * 用途: dws 型宽表一行一发生额, 无发生额的占位行钻出来是噪音; sum 去掉 0/NULL 行合计仍恒等,

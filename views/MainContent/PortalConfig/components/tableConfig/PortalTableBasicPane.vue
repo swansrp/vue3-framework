@@ -408,58 +408,93 @@
               </div>
             </a-checkbox-group>
           </div>
-          <!-- 行维度顺序调整(决定 group by 层级, 拖动行调整顺序) -->
+          <!-- 列顺序/行维度顺序: col 布局下聚合字段按 colAfter 锚点插入列表一起拖拽(位置只影响显示列序),
+               行维度相对顺序仍是 group by 层级与排序优先级 -->
           <div
-            v-if="pivotGroupFields.length > 0"
+            v-if="mixedColOrderItems.length > 0"
             class="pivot-group-order"
           >
-            <span class="pivot-group-order-title">行维度顺序（自上而下的分组层级，也是排序优先级，拖动行可调整）：</span>
+            <span class="pivot-group-order-title">{{ isColLayout ? '列顺序（行维度字段与聚合字段自上而下，拖动行调整显示列顺序；行维度相对顺序仍是分组层级与排序优先级）' : '行维度顺序（自上而下的分组层级，也是排序优先级，拖动行可调整）' }}：</span>
             <div
-              v-for="(fieldProp, index) in pivotGroupFields"
-              :key="fieldProp"
+              v-for="(item, index) in mixedColOrderItems"
+              :key="item.key"
               class="pivot-group-order-item"
-              :class="{ 'pivot-group-order-item-dragging': groupDragIndex === index }"
+              :class="{ 'pivot-group-order-item-dragging': colOrderDragIndex === index }"
               draggable="true"
-              @dragstart="onGroupFieldDragStart(index, $event)"
-              @dragover.prevent="onGroupFieldDragOver(index)"
-              @dragend="onGroupFieldDragEnd"
+              @dragstart="onColOrderDragStart(index, $event)"
+              @dragover.prevent="onColOrderDragOver(index)"
+              @dragend="onColOrderDragEnd"
             >
               <HolderOutlined class="pivot-group-order-handle" />
               <span class="measure-index">{{ index + 1 }}</span>
-              <!-- 字段名靠左: 低维度在左, 右侧控件列固定顺序, 有无排序均对齐 -->
-              <span class="pivot-group-order-name">{{ pivotGroupFieldDisplayName(fieldProp) }}</span>
-              <a-checkbox
-                :checked="!pivotGroupHiddenFields.includes(fieldProp)"
-                @change="(e: any) => togglePivotGroupFieldDisplay(fieldProp, e.target.checked)"
-              >
-                表格显示
-              </a-checkbox>
-              <!-- 左锁定方向下逐字段勾选锁定 -->
-              <a-checkbox
-                v-if="pivotLockSide === 'left'"
-                :checked="pivotGroupFixedFields.includes(fieldProp)"
-                @change="(e: any) => togglePivotGroupFieldFixed(fieldProp, e.target.checked)"
-              >
-                锁定
-              </a-checkbox>
-              <!-- 聚合结果排序: 0=正序 1=倒序(PORTAL_SORT_DICT), 未配置=不排序 -->
-              <a-select
-                :value="pivotGroupSorts[fieldProp]"
-                size="small"
-                style="width: 96px"
-                placeholder="不排序"
-                allow-clear
-                @change="(val: any) => setPivotGroupFieldSort(fieldProp, val)"
-              >
-                <a-select-option :value="0">
-                  正序
-                </a-select-option>
-                <a-select-option :value="1">
-                  倒序
-                </a-select-option>
-              </a-select>
-              <!-- 排序优先级占位固定宽度: 无排序的行保持对齐 -->
-              <span class="pivot-sort-priority">{{ pivotGroupSortPriority[fieldProp] || '—' }}</span>
+              <template v-if="item.kind === 'dim'">
+                <!-- 字段名靠左: 低维度在左, 右侧控件列固定顺序, 有无排序均对齐 -->
+                <span class="pivot-group-order-name">{{ pivotGroupFieldDisplayName(item.field || '') }}</span>
+                <a-checkbox
+                  :checked="!pivotGroupHiddenFields.includes(item.field || '')"
+                  @change="(e: any) => togglePivotGroupFieldDisplay(item.field || '', e.target.checked)"
+                >
+                  表格显示
+                </a-checkbox>
+                <!-- 左锁定方向下逐字段勾选锁定 -->
+                <a-checkbox
+                  v-if="pivotLockSide === 'left'"
+                  :checked="pivotGroupFixedFields.includes(item.field || '')"
+                  @change="(e: any) => togglePivotGroupFieldFixed(item.field || '', e.target.checked)"
+                >
+                  锁定
+                </a-checkbox>
+                <!-- 聚合结果排序: 0=正序 1=倒序(PORTAL_SORT_DICT), 未配置=不排序 -->
+                <a-select
+                  :value="pivotGroupSorts[item.field || '']"
+                  size="small"
+                  style="width: 96px"
+                  placeholder="不排序"
+                  allow-clear
+                  @change="(val: any) => setPivotGroupFieldSort(item.field || '', val)"
+                >
+                  <a-select-option :value="0">
+                    正序
+                  </a-select-option>
+                  <a-select-option :value="1">
+                    倒序
+                  </a-select-option>
+                </a-select>
+                <!-- 排序优先级占位固定宽度: 无排序的行保持对齐 -->
+                <span class="pivot-sort-priority">{{ pivotGroupSortPriority[item.field || ''] || '—' }}</span>
+              </template>
+              <template v-else>
+                <span class="pivot-group-order-name">{{ measureColLabel(item.measure) }}</span>
+                <!-- 占位: 与行维度行的「表格显示」勾选框同宽, 保证后面的「锁定」列对齐 -->
+                <span
+                  class="pivot-order-placeholder"
+                  aria-hidden="true"
+                >
+                  <a-checkbox disabled>
+                    表格显示
+                  </a-checkbox>
+                </span>
+                <!-- 左锁定方向下聚合列可与行维度一起左锁定 -->
+                <a-checkbox
+                  v-if="pivotLockSide === 'left'"
+                  :checked="item.measure?.fixedLeft === true"
+                  @change="(e: any) => toggleMeasureFixedLeft(item.measure, e.target.checked)"
+                >
+                  锁定
+                </a-checkbox>
+                <!-- 占位: 与行维度行的排序下拉同宽(聚合字段排序走报表默认排序), 保证行尾优先级列对齐 -->
+                <span
+                  class="pivot-order-placeholder pivot-order-select-placeholder"
+                  aria-hidden="true"
+                >
+                  <a-select
+                    size="small"
+                    disabled
+                    style="width: 96px"
+                  />
+                </span>
+                <span class="pivot-sort-priority">—</span>
+              </template>
             </div>
           </div>
         </div>
@@ -514,7 +549,7 @@
               <a-button
                 type="primary"
                 size="small"
-                @click="pivotMeasureRows.push({ field: '', key: '', condition: '', groupPath: '', label: '', desc: '', agg: 'sum', fixed: false, hideZero: false, ratioPercent: true, numerator: '', denominator: '', numeratorAgg: 'sum', denominatorAgg: 'sum', drillTableCode: '' })"
+                @click="pivotMeasureRows.push({ field: '', key: '', condition: '', groupPath: '', label: '', desc: '', agg: 'sum', fixed: false, fixedLeft: false, colAfter: '', hideZero: false, ratioPercent: true, numerator: '', denominator: '', numeratorAgg: 'sum', denominatorAgg: 'sum', drillTableCode: '' })"
               >
                 <template #icon>
                   <PlusOutlined />
@@ -1081,7 +1116,7 @@ import { pruneBlankConditions, useConditionModal } from './useConditionModal'
 import { updatePortalColumnOrder } from '@/framework/apis/portal/config'
 import { PivotMeasureVO, PortalTableVO, updatePortalTable } from '@/framework/apis/portal/table'
 import { ConditionType } from '@/framework/components/common/AdvancedSearch/type'
-import { DRILL_TABLE_CODE_DISABLED, isDrillTableDisabled } from '@/framework/components/common/Portal/constant'
+import { DRILL_TABLE_CODE_DISABLED, isDrillTableDisabled, PIVOT_COL_AFTER_START } from '@/framework/components/common/Portal/constant'
 import PortalAdvancedSearchModal from '@/framework/components/common/Portal/modal/PortalAdvancedSearchModal.vue'
 import { strRemoveLF } from '@/framework/utils/common'
 // 聚合字段导出/导入用的 JSON 下载与读取(同报表配置导出导入同一套工具函数)
@@ -1262,19 +1297,125 @@ const togglePivotGroupFieldFixed = (fieldProp: string, fixed: boolean) => {
     pivotGroupFixedFields.value.splice(idx, 1)
   }
 }
+// 切换聚合列左锁定勾选(仅 col 布局左锁方向可用; 与右锁 fixed 互斥)
+const toggleMeasureFixedLeft = (measure: PivotMeasureVO | undefined, fixed: boolean) => {
+  if (measure) {
+    measure.fixedLeft = fixed
+  }
+}
 // 锁定方向切换: 切到某方向时默认全选该方向字段(可手动取消), 同时清空对侧勾选(保证只锁一边)
 const onLockSideChange = () => {
   if (pivotLockSide.value === 'left') {
     // 只全选可见字段: 隐藏字段无「锁定」勾选入口, 全选会落库无感知的锁定状态
     pivotGroupFixedFields.value = pivotGroupFields.value.filter(f => !pivotGroupHiddenFields.value.includes(f))
-    pivotMeasureRows.value.forEach((m) => { m.fixed = false })
+    pivotMeasureRows.value.forEach((m) => { m.fixed = false; m.fixedLeft = false })
   } else if (pivotLockSide.value === 'right') {
     pivotGroupFixedFields.value = []
-    pivotMeasureRows.value.forEach((m) => { m.fixed = true })
+    pivotMeasureRows.value.forEach((m) => { m.fixedLeft = false; m.fixed = true })
   } else {
     pivotGroupFixedFields.value = []
-    pivotMeasureRows.value.forEach((m) => { m.fixed = false })
+    pivotMeasureRows.value.forEach((m) => { m.fixed = false; m.fixedLeft = false })
   }
+}
+
+// 是否 col 布局(度量横向平铺成列; ''/未配 与 'col' 都按 col 处理): 仅该布局支持聚合列插入行维度之间
+const isColLayout = computed(() =>
+  tableForm.value.pivotMeasureLayout !== 'row' && tableForm.value.pivotMeasureLayout !== 'pivotRow')
+
+// 聚合列插入锚点归一: 仅认 __START__ 或仍存在的行维度字段; 其余(空/维度已删)按排在末尾处理
+const normalizeColAfter = (raw?: string): string => {
+  const v = (raw || '').trim()
+  if (!v) return ''
+  if (v === PIVOT_COL_AFTER_START) return v
+  return pivotGroupFields.value.includes(v) ? v : ''
+}
+
+const measureColLabel = (m?: PivotMeasureVO): string => {
+  if (!m) return ''
+  return `聚合：${m.label || fieldChineseName(m.field)}（${m.agg || 'sum'}）`
+}
+
+interface MixedColOrderItem {
+  kind: 'dim' | 'measure';
+  key: string;
+  field?: string;
+  measure?: PivotMeasureVO;
+}
+
+/** 行维度顺序列表的混排视图: col 布局把有字段的聚合度量按 colAfter 锚点插入行维度之间;
+ *  行维度相对顺序仍是 group by 层级与排序优先级, 聚合字段位置只影响显示列顺序 */
+const mixedColOrderItems = computed<MixedColOrderItem[]>(() => {
+  const items: MixedColOrderItem[] = []
+  if (!isColLayout.value) {
+    pivotGroupFields.value.forEach((f) => items.push({ kind: 'dim', key: `dim-${f}`, field: f }))
+    return items
+  }
+  const emitMeasures = (anchor: string) => {
+    pivotMeasureRows.value.forEach((m, idx) => {
+      if (m.field && normalizeColAfter(m.colAfter) === anchor) {
+        items.push({ kind: 'measure', key: `measure-${idx}`, measure: m })
+      }
+    })
+  }
+  emitMeasures(PIVOT_COL_AFTER_START)
+  pivotGroupFields.value.forEach((f) => {
+    items.push({ kind: 'dim', key: `dim-${f}`, field: f })
+    emitMeasures(f)
+  })
+  // 锚点为空/已失效的度量排在末尾
+  pivotMeasureRows.value.forEach((m, idx) => {
+    if (!m.field) return
+    const anchor = normalizeColAfter(m.colAfter)
+    if (anchor !== PIVOT_COL_AFTER_START && !pivotGroupFields.value.includes(anchor)) {
+      items.push({ kind: 'measure', key: `measure-${idx}`, measure: m })
+    }
+  })
+  return items
+})
+
+// 列顺序列表拖拽(行维度 + 聚合列混排): 拖完回写为「行维度相对顺序 + 每个度量的 colAfter 锚点」
+const colOrderDragIndex = ref<number | null>(null)
+const onColOrderDragStart = (index: number, e: DragEvent) => {
+  colOrderDragIndex.value = index
+  if (e.dataTransfer) {
+    e.dataTransfer.effectAllowed = 'move'
+    e.dataTransfer.setData('text/plain', String(index))
+  }
+}
+const applyMixedColOrder = (seq: Array<{ kind: 'dim' | 'measure'; field?: string; measure?: PivotMeasureVO }>) => {
+  pivotGroupFields.value = seq
+    .filter((x) => x.kind === 'dim' && x.field)
+    .map((x) => x.field as string)
+  const seqMeasures = seq
+    .filter((x) => x.kind === 'measure' && x.measure)
+    .map((x) => x.measure as PivotMeasureVO)
+  // 锚点=该项前面最近的行维度字段; 前面没有维度则插到最前(__START__)
+  let lastAnchor = PIVOT_COL_AFTER_START
+  for (const entry of seq) {
+    if (entry.kind === 'dim' && entry.field) {
+      lastAnchor = entry.field
+    } else if (entry.kind === 'measure' && entry.measure) {
+      entry.measure.colAfter = lastAnchor
+    }
+  }
+  // 度量行序同步为列表序(同锚点多度量按此序显示); 未进列表的空字段行保持原样垫后
+  const rest = pivotMeasureRows.value.filter((r) => !seqMeasures.includes(r))
+  pivotMeasureRows.value = [...seqMeasures, ...rest]
+}
+const onColOrderDragOver = (index: number) => {
+  const from = colOrderDragIndex.value
+  if (from === null || from === index) return
+  const seq = mixedColOrderItems.value.map((it) => it.kind === 'dim'
+    ? { kind: 'dim' as const, field: it.field }
+    : { kind: 'measure' as const, measure: it.measure })
+  const [moved] = seq.splice(from, 1)
+  if (!moved) return
+  seq.splice(index, 0, moved)
+  applyMixedColOrder(seq)
+  colOrderDragIndex.value = index
+}
+const onColOrderDragEnd = () => {
+  colOrderDragIndex.value = null
 }
 // 行维度字段排序配置(作用于 group by 后的聚合行; 0=正序 1=倒序, 无 key=不排序)
 const pivotGroupSorts = ref<Record<string, number>>({})
@@ -1926,6 +2067,9 @@ const normalizeMeasureRow = (m: any) => ({
   desc: m.desc || '',
   agg: m.agg || 'sum',
   fixed: m.fixed === true,
+  fixedLeft: m.fixedLeft === true,
+  // 聚合列显示位置锚点(空=排在全部行维度之后, 旧行为)
+  colAfter: m.colAfter || '',
   hideZero: m.hideZero === true,
   ratioPercent: m.ratioPercent !== false,
   numerator: m.numerator || '',
@@ -2100,9 +2244,9 @@ watch(
     parseTabItems(table.tabItems)
     parseDefaultSort(table.defaultSort)
     parseFixedCondition(table.fixedCondition)
-    // 锁定方向由两侧已存配置推导(界面保证只锁一边: 行维度有锁定→左锁, 度量有锁定→右锁);
+    // 锁定方向由两侧已存配置推导(界面保证只锁一边: 行维度左锁或聚合列左锁→左锁, 度量右锁→右锁);
     // pivotRow 布局无锁定方向(透视列部分恒左冻结): 恒为 '', 旧数据遗留的右锁/左锁推导一并回落
-    pivotLockSide.value = pivotGroupFixedFields.value.length > 0
+    pivotLockSide.value = (pivotGroupFixedFields.value.length > 0 || pivotMeasureRows.value.some((m) => m.fixedLeft))
       ? 'left'
       : (pivotMeasureRows.value.some((m) => m.fixed) ? 'right' : '')
     if (tableForm.value.pivotMeasureLayout === 'pivotRow') {
@@ -2112,7 +2256,7 @@ watch(
     if (rowHeaderFrozenConfig.value) {
       pivotLockSide.value = ''
       pivotGroupFixedFields.value = []
-      pivotMeasureRows.value.forEach((m) => { m.fixed = false })
+      pivotMeasureRows.value.forEach((m) => { m.fixed = false; m.fixedLeft = false })
     }
   },
   { immediate: true }
@@ -2209,6 +2353,10 @@ const handleSaveTable = async () => {
           // 空父链不落库(与老配置零差异)
           groupPath: groupPathToJson(m.groupPath) || undefined,
           fixed: pivotLockSide.value === 'right' ? m.fixed === true : false,
+          // 左锁定方向下聚合列可与行维度一起左锁(col 布局混排用)
+          fixedLeft: pivotLockSide.value === 'left' && m.fixedLeft === true ? true : undefined,
+          // 聚合列显示位置锚点: 仅保留 __START__ 或仍存在的行维度字段; 未配/失效不落库(排末尾)
+          colAfter: normalizeColAfter(m.colAfter) || undefined,
           // 防呆: 隐藏零值仅对 sum 有意义, 改成其余聚合后不留无效配置
           hideZero: m.agg === 'sum' && m.hideZero === true,
           // 防呆: 比率分子/分母及两腿聚合仅对 ratio 有意义
@@ -2505,6 +2653,18 @@ const handleSaveTable = async () => {
       flex-shrink: 0;
       font-size: 12px;
       color: var(--accent, #1677ff);
+    }
+
+    // 占位控件(聚合行补齐「表格显示」与排序下拉位): 占位但不可见, 保证各行「锁定/优先级」列严格对齐
+    .pivot-order-placeholder {
+      display: inline-flex;
+      align-items: center;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .pivot-order-select-placeholder {
+      flex-shrink: 0;
     }
   }
 }
