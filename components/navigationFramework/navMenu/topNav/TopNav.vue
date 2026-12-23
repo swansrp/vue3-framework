@@ -10,7 +10,6 @@
 
 <script lang="ts" setup>
 import * as Icons from '@ant-design/icons-vue'
-
 import { LocationQueryRaw } from 'vue-router'
 
 import { NavListType } from '../type'

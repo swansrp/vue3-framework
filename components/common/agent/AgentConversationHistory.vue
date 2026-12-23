@@ -307,12 +307,13 @@ import {
 import { message, Modal } from 'ant-design-vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
+import type { AgentConversationHistoryFolder, AgentConversationHistoryItem } from './types'
+
 import {
   assignConversationFolder, createConversationFolder, deleteConversation, deleteConversationFolder,
   listConversationFolders, listConversations, pinConversation, renameConversation, renameConversationFolder
 } from '@/framework/apis/agent'
 
-import type { AgentConversationHistoryFolder, AgentConversationHistoryItem } from './types'
 
 const props = withDefaults(defineProps<{
   /** agent 注册键（历史按它过滤；缺省聚合全部 agent） */

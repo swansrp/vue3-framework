@@ -11,8 +11,8 @@
       <div style="height: calc(100vh - 200px);">
         <portal
           :ref="(arg) => bindPortalRefMap.set(key, arg)"
-          hide-admin-jump
           v-model:selected-tree-data="checkedKeys"
+          hide-admin-jump
           :action-width="0"
           :advance-condition="bindConditionMap.get(key)"
           :bind-default-value="bindDefaultValue"
