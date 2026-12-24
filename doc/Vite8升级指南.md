@@ -7,17 +7,11 @@
 
 - Vite 8 / Rolldown 的 engines = `^20.19.0 || >=22.12.0`。
 - 本地：≥ 20.19（erp-view 实测 24.x）。
-- CI：共享库 `resources/pipeline.yaml` 的 npm 默认构建镜像 `node-git:18.15.0-slim` **不满足**。
-  先在项目自己的 Jenkinsfile 里做单项目覆盖（已验证可用）：
-
-  ```groovy
-  // devops 仓 project/<project>/Jenkinsfile
-  cfg.put('dockerAgent', 'harbor.bidr.com.cn/library/node:26')
-  ```
-
+- CI：共享库 `resources/pipeline.yaml` 的 npm 默认构建镜像**已于 2026-12-24 统一切到** `harbor.bidr.com.cn/library/node:26`
+  （devops `resources/pipeline.yaml` npm.dockerAgent，commit d589708；erp-view 先以项目级覆盖跑通 Vite8 前后各一次 pre 构建后升级）。
   依据：`library/node:26` 实测 Node 26.5.1 / npm 11.17 / git 2.47.3，`git` 在镜像内自带，
   `isSubmodule: true` 的递归检出不受影响；`library/node-git` 只有 12/14/18 三个旧 tag，没有新版本。
-  各项目都验证过后，再考虑把 `pipeline.yaml` 的 `npm.dockerAgent` 统一切 26（需要全量回归构建）。
+  存量项目 Jenkinsfile 里的 `cfg.put('dockerAgent', ...)` 覆盖仍优先生效，同值时可留可删。
 
 ## 1. 依赖升级（正源＝`config/framework-deps.json`）
 
@@ -96,5 +90,4 @@ hash 类从零特异度变真实类名，antd 选择器从 (0,1,0) 抬到 (0,2,0
 - [ ] `vite.config.ts`：legacy 删除 / target 钉基线 / manualChunks → codeSplitting / external 迁移。
 - [ ] `main.ts` 删 `regenerator-runtime`；App.vue 无 `hash-priority="high"`。
 - [ ] 本地 dev + build 验证；浏览器关键页回归。
-- [ ] devops `project/<project>/Jenkinsfile` 加 `cfg.put('dockerAgent', 'harbor.bidr.com.cn/library/node:26')` 并 push dev。
-- [ ] CI 构建一次 SUCCESS，console 核 Node 版本与 build 命令。
+- [ ] CI 构建一次 SUCCESS，console 核 Node 版本（`dockerAgent` 应为 node:26，共享默认已切）与 build 命令。
