@@ -95,10 +95,17 @@ export const getStaticKeepAliveNames = () => staticKeepAliveNames.value
 
 export const createStaticRoutes = (path: string, component: string, metaPublic = true, keepAliveName?: string) => {
   const comp = getComponent(component)
+  if (!comp) {
+    // component 解析不到 = 死路由：注册进去会在导航时抛 Invalid route component（白屏），故不注册
+    if (import.meta.env.DEV) {
+      console.warn(`[router] 静态路由 ${path} 的 component "${component}" 解析不到，已跳过注册`)
+    }
+    return
+  }
   router.addRoute({ path: path, name: path, component: comp, meta: { public: metaPublic } })
   if (keepAliveName) {
     staticKeepAliveNames.value.push(keepAliveName)
-    if (import.meta.env.DEV && comp) {
+    if (import.meta.env.DEV) {
       // include 按组件名匹配，不匹配则 keep-alive 静默失效——dev 下解析真实组件名比对，报错给到控制台
       comp().then((module: any) => {
         const realName = module.default?.name || module.default?.__name

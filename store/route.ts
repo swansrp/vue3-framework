@@ -20,6 +20,9 @@ const isSystemManageTop = (node: any): boolean => {
 
 const viewModules = import.meta.glob('@/**/*.vue')
 
+// import.meta.glob 返回的是 SFC 模块命名空间（{ default: Component }），vue-router 导航时自动取 .default，但其类型只收 () => Promise<Component>，故按 Promise<any> 收口
+export type LazyComponent = () => Promise<any>
+
 /**
  * 菜单 component 值 → import.meta.glob 模块键('/src...vue' 形态)；解析不到返回空串。
  * getComponent 与「按组件反查菜单」类功能(如运行态页跳配置页)共用同一套解析口径。
@@ -41,9 +44,9 @@ export const resolveComponentKey = (component?: string): string => {
   return ''
 }
 
-export const getComponent = (component: string) => {
+export const getComponent = (component: string): LazyComponent | undefined => {
   const key = resolveComponentKey(component)
-  return key ? viewModules[key] : undefined
+  return key ? (viewModules[key] as LazyComponent) : undefined
 }
 
 /**

@@ -7,6 +7,7 @@
 </template>
 
 <script lang="ts" setup>
-import Portal from '@/framework/components/common/Portal/index.vue'</script>
+import Portal from '@/framework/components/common/Portal/index.vue'
+</script>
 
 <style lang="less" scoped></style>
