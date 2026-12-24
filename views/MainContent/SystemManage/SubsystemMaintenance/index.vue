@@ -63,7 +63,11 @@
       :title="editing ? '编辑应用' : '新增应用'"
       :width="560"
     >
-      <a-form label-align="right">
+      <a-form
+        label-align="right"
+        :label-col="{ style: { width: '96px' } }"
+        :wrapper-col="{ style: { flex: 1 } }"
+      >
         <a-form-item
           :validate-status="formError.appCode ? 'error' : ''"
           :help="formError.appCode"
