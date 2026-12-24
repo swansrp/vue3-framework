@@ -1,7 +1,6 @@
 import fs from 'fs'
 import path from 'path'
 
-import legacyPlugin from '@vitejs/plugin-legacy'
 import vue from '@vitejs/plugin-vue'
 import vueJsx from '@vitejs/plugin-vue-jsx'
 import AutoImport from 'unplugin-auto-import/vite'
@@ -36,12 +35,31 @@ const proxyTarget =
 // https://vitejs.dev/config/
 export default defineConfig({
   build: {
-    rollupOptions: {
+    // 2026-12-24：切 Vite 8（Rolldown/Oxc）。
+    // target 显式钉成 Vite 5 默认的 'modules' 基线（es2020 / edge88 / firefox78 / chrome87 / safari14），
+    // 避免换打包器时悄悄把浏览器下限从 chrome87 抬到 Vite 8 默认的 baseline-widely-available(chrome107)。
+    // 老浏览器适配不再由 legacy 双份产物 + core-js 自动注入兜底：
+    //   · JS 语法/浏览器下限＝本 target；
+    //   · 运行时 API 缺口＝项目 main.ts 的 core-js 引入（erp-view 已引 core-js/stable）；
+    //   · antd 样式兜底（原 runtime StyleProvider `hashPriority=high` + legacyLogicalPropertiesTransformer）
+    //     已于 2026-12-24 回退移除（特异度反盖成本过高），antd v4 cssinjs 回到默认 :where() 低优先形态，
+    //     样式支持基线即本 target（chrome87 起）。
+    target: ['es2020', 'edge88', 'firefox78', 'chrome87', 'safari14'],
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes('node_modules')) {
-            return id.toString().split('node_modules/')[1].split('/')[0].toString()
-          }
+        // Vite 8 的分包配置：rollupOptions.output.manualChunks 已 deprecated（Rolldown 内部转译，官方推荐 codeSplitting）。
+        // 等价口径＝node_modules 下每个包一个 chunk（原来 manualChunks 也是按包名切），动态 name 返回包名＝每个返回值一个独立 group。
+        codeSplitting: {
+          groups: [
+            {
+              name: (id: string) => {
+                if (id.includes('node_modules')) {
+                  return id.split('node_modules/').pop()!.split('/')[0]
+                }
+                return null
+              }
+            }
+          ]
         }
       },
       external: [
@@ -80,30 +98,6 @@ export default defineConfig({
         })],
       dirs: ['src/components', 'src/framework/components'],
       dts: 'src/components.d.ts'
-    }),
-    legacyPlugin({
-      targets: ['chrome 52'],
-      additionalLegacyPolyfills: ['regenerator-runtime/runtime'],
-      renderLegacyChunks: true,
-      polyfills: [
-        'es.symbol',
-        'es.promise',
-        'es.promise.finally',
-        'es/map',
-        'es/set',
-        'es.array.filter',
-        'es.array.for-each',
-        'es.array.flat-map',
-        'es.object.define-properties',
-        'es.object.define-property',
-        'es.object.get-own-property-descriptor',
-        'es.object.get-own-property-descriptors',
-        'es.object.keys',
-        'es.object.to-string',
-        'web.dom-collections.for-each',
-        'esnext.global-this',
-        'esnext.string.match-all'
-      ]
     }),
     createSvgIconsPlugin({
       // 图标文件夹为src/assets/icons
