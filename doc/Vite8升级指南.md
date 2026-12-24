@@ -77,6 +77,14 @@ hash 类从零特异度变真实类名，antd 选择器从 (0,1,0) 抬到 (0,2,0
 
 结论：Vite 8 升级**不动 antd cssinjs 配置**，样式形态与 Vite 5 完全一致；样式支持基线就是 `build.target`（chrome87 起）。
 
+## 4.1 重要教训：关掉 CSS 预处理器 worker（`preprocessorMaxWorkers: 0`）
+
+Vite 8 默认 `css.preprocessorMaxWorkers: true`（实验特性）：less/scss 在 worker 线程里编译，worker 回主线程取数据
+走 `Atomics.wait` 同步锁，主线程稍忙（CI 低配/并发构建）worker 侧就抛 `[less] timed-out`，整个 build 红。
+2026-12-24 CI 实测：**同代码两次 pre 构建一次过、一次随机挂**（erp-view #538 SUCCESS / #539 FAILURE），属该实验特性的偶发竞态，重试只会赌运气。
+
+定解＝`css.preprocessorMaxWorkers: 0` 关掉 worker，预处理回主线程，构建时间几乎不变但确定性。
+
 ## 5. 验证链（每个项目必走）
 
 1. 本地 `npm run dev` 起服，过一遍关键页：门户首页、列表表格、带侧栏页面（`#side` 背景应为白卡）、弹窗/抽屉。

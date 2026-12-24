@@ -125,6 +125,11 @@ export default defineConfig({
   },
   // 不加入这部分代码，surely table会报错
   css: {
+    // Vite 8 默认 preprocessorMaxWorkers: true（实验特性，less/scss 跑 worker 线程）。
+    // worker 回主线程取数据走 Atomics.wait 同步锁，主线程稍忙就抛 `[less] timed-out`——
+    // 2026-12-24 CI 实测：同代码 pre #538 通过、#539 随机挂，属该实验特性的偶发竞态。
+    // 关掉 worker（0），预处理回主线程，构建时间几乎不变但确定性。
+    preprocessorMaxWorkers: 0,
     preprocessorOptions: {
       less: {
         javascriptEnabled: true
