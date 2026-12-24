@@ -33,8 +33,9 @@ const generateUUID = (): string => {
  * 🔴 2026-12-08：时间戳必须用**浏览器本地时间**（与服务端日志 TZ=Asia/Shanghai 同区对齐）——
  * 旧实现 `toISOString()` 取的是 UTC，同一条请求在前端 Network 面板是 16:00、ID 里却是 08:00，
  * 与后端日志里的 MDC requestId 对不上号，排障时按 ID 搜日志会漏。
+ * 2026-12-21：导出供业务直连通道复用（inkhubFetch 原来自拼纯 UUID，日志里没有时间戳、无法按时间定位）。
  */
-const generateRequestId = (): string => {
+export const generateRequestId = (): string => {
   const d = new Date()
   const p = (n: number, w = 2) => String(n).padStart(w, '0')
   const ts = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}${p(d.getMilliseconds(), 3)}`

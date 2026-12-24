@@ -17,8 +17,8 @@ import {
 } from '@/framework/apis/portal/table'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
 import DarkTable from '@/framework/components/common/Content/DarkTable.vue'
-import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { FILTER_TYPE, QuerySortType } from '@/framework/components/common/Portal/type'
+import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { parseUrlParams } from '@/framework/network/utils'
 import { dictStore } from '@/framework/store/common'
 import { useTreeStore } from '@/framework/store/common'
@@ -965,116 +965,116 @@ onMounted(() => {
           v-if="isGroupPage"
           class="group-tabs-wrap"
         >
-        <a-spin
-          v-if="tabLoading"
-          class="group-tabs-loading"
-        />
-        <a-tabs
-          v-else
-          v-model:active-key="activeTab"
-          class="portal-group-tabs"
-        >
-          <template #rightExtra>
-            <a-button
-              v-if="portalTableConfig?.downloadAble !== '0'"
-              class="group-export-btn"
-              size="small"
-              :loading="exportingAllSheets"
-              @click="handleExportAllSheets"
+          <a-spin
+            v-if="tabLoading"
+            class="group-tabs-loading"
+          />
+          <a-tabs
+            v-else
+            v-model:active-key="activeTab"
+            class="portal-group-tabs"
+          >
+            <template #rightExtra>
+              <a-button
+                v-if="portalTableConfig?.downloadAble !== '0'"
+                class="group-export-btn"
+                size="small"
+                :loading="exportingAllSheets"
+                @click="handleExportAllSheets"
+              >
+                导出
+              </a-button>
+              <portal-admin-jump
+                v-if="lightPivotPortalName"
+                :portal-name="lightPivotPortalName"
+                :table-code="lightPivotTableCode"
+              />
+            </template>
+            <a-tab-pane
+              v-for="entry in tabEntries"
+              :key="entry.key"
+              :tab="entry.label"
             >
-              导出
-            </a-button>
-            <portal-admin-jump
-              v-if="lightPivotPortalName"
-              :portal-name="lightPivotPortalName"
-              :table-code="lightPivotTableCode"
-            />
-          </template>
-          <a-tab-pane
-            v-for="entry in tabEntries"
-            :key="entry.key"
-            :tab="entry.label"
+              <pivot-table
+                v-if="entry.config.pivotMode === '1'"
+                ref="setMemberRef(entry.key)"
+                :portal-table-config="entry.config"
+                :condition="tabCondition[entry.key]"
+                theme="light"
+              />
+              <portal
+                v-else
+                :ref="setMemberRef(entry.key)"
+                :action-width="0"
+                :advance-condition="tabAdvanceCondition[entry.key]"
+                :column-filter="makeColumnFilter(entry.config)"
+                :default-sort-column="parseDefaultSort(entry.config.defaultSort)"
+                :hide-export="entry.config.downloadAble === '0'"
+                :page-size="50"
+                :table-id="entry.portalName"
+                advance
+                hide-refresh
+                hide-row-selection
+                multi-header
+                read-only
+                text-area-in-expanded
+              />
+            </a-tab-pane>
+          </a-tabs>
+          <!-- 多Sheet导出: 未激活成员后台挂载(不显示), 数据就绪后取载荷即卸载 -->
+          <div
+            v-if="exportingEntry"
+            class="group-export-offscreen"
+            aria-hidden="true"
           >
             <pivot-table
-              v-if="entry.config.pivotMode === '1'"
-              ref="setMemberRef(entry.key)"
-              :portal-table-config="entry.config"
-              :condition="tabCondition[entry.key]"
-              theme="light"
+              v-if="exportingEntry.config.pivotMode === '1'"
+              ref="exportMemberRef"
+              :portal-table-config="exportingEntry.config"
+              :condition="tabCondition[exportingEntry.key]"
             />
             <portal
               v-else
-              :ref="setMemberRef(entry.key)"
+              ref="exportMemberRef"
+              :table-id="exportingEntry.portalName"
               :action-width="0"
-              :advance-condition="tabAdvanceCondition[entry.key]"
-              :column-filter="makeColumnFilter(entry.config)"
-              :default-sort-column="parseDefaultSort(entry.config.defaultSort)"
-              :hide-export="entry.config.downloadAble === '0'"
-              :page-size="50"
-              :table-id="entry.portalName"
-              advance
+              :advance-condition="tabAdvanceCondition[exportingEntry.key]"
+              :column-filter="makeColumnFilter(exportingEntry.config)"
+              :default-sort-column="parseDefaultSort(exportingEntry.config.defaultSort)"
+              hide-admin-jump
+              hide-export
               hide-refresh
               hide-row-selection
               multi-header
               read-only
               text-area-in-expanded
             />
-          </a-tab-pane>
-        </a-tabs>
-        <!-- 多Sheet导出: 未激活成员后台挂载(不显示), 数据就绪后取载荷即卸载 -->
-        <div
-          v-if="exportingEntry"
-          class="group-export-offscreen"
-          aria-hidden="true"
-        >
-          <pivot-table
-            v-if="exportingEntry.config.pivotMode === '1'"
-            ref="exportMemberRef"
-            :portal-table-config="exportingEntry.config"
-            :condition="tabCondition[exportingEntry.key]"
-          />
-          <portal
-            v-else
-            ref="exportMemberRef"
-            :table-id="exportingEntry.portalName"
-            :action-width="0"
-            :advance-condition="tabAdvanceCondition[exportingEntry.key]"
-            :column-filter="makeColumnFilter(exportingEntry.config)"
-            :default-sort-column="parseDefaultSort(exportingEntry.config.defaultSort)"
-            hide-admin-jump
-            hide-export
-            hide-refresh
-            hide-row-selection
-            multi-header
-            read-only
-            text-area-in-expanded
-          />
+          </div>
         </div>
-      </div>
-      <pivot-table
-        v-else-if="isPivotMode"
-        :portal-table-config="portalTableConfig"
-        :condition="singleCondition"
-        theme="light"
-      />
-      <portal
-        v-else
-        ref="tableRef"
-        :table-id="portalTableConfig.portalName"
-        :advance-condition="lightAdvanceCondition"
-        :column-filter="columnFilter"
-        :default-sort-column="defaultSortColumn"
-        :hide-export="portalTableConfig.downloadAble === '0'"
-        :action-width="0"
-        :page-size="50"
-        advance
-        read-only
-        multi-header
-        text-area-in-expanded
-        hide-refresh
-        hide-row-selection
-        @config-loaded="onConfigLoaded"
-      />
+        <pivot-table
+          v-else-if="isPivotMode"
+          :portal-table-config="portalTableConfig"
+          :condition="singleCondition"
+          theme="light"
+        />
+        <portal
+          v-else
+          ref="tableRef"
+          :table-id="portalTableConfig.portalName"
+          :advance-condition="lightAdvanceCondition"
+          :column-filter="columnFilter"
+          :default-sort-column="defaultSortColumn"
+          :hide-export="portalTableConfig.downloadAble === '0'"
+          :action-width="0"
+          :page-size="50"
+          advance
+          read-only
+          multi-header
+          text-area-in-expanded
+          hide-refresh
+          hide-row-selection
+          @config-loaded="onConfigLoaded"
+        />
       </div>
     </template>
   </content-layout>

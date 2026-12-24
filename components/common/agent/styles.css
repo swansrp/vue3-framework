@@ -1678,12 +1678,21 @@
   flex: 0 0 auto;
   max-width: 176px;
   margin-right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
   overflow: hidden;
   font-size: 12px;
   line-height: 20px;
   color: var(--text-secondary, rgba(0, 0, 0, 0.45));
   white-space: nowrap;
+}
+
+.bidr-agent-composer__model-name {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* 可切换态：这段文字本身就是切换入口（点击出候选列表），悬停染族色提示可点 */
@@ -1697,9 +1706,10 @@
 }
 
 .bidr-agent-composer__model-caret {
-  margin-left: 2px;
+  flex: none;
   font-size: 10px;
-  vertical-align: 1px;
+  line-height: 1;
+  vertical-align: 0;
 }
 
 /* 发送：蓝色圆角方块＋上箭头（2026-11-18 用户改蓝色）；按压轻微缩放（与宿主页 composer 同款）。

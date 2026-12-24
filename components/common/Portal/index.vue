@@ -904,7 +904,6 @@ import { getPortalConfig } from '@/framework/apis/portal/config'
 import { ConditionListType } from '@/framework/components/common/AdvancedSearch/ConditionList/type'
 import { getRelation } from '@/framework/components/common/AdvancedSearch/funs'
 import { ConditionType } from '@/framework/components/common/AdvancedSearch/type'
-import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { PortalBindType } from '@/framework/components/common/Portal/bind/type'
 import {
   actionColumn,
@@ -933,6 +932,7 @@ import {
   UpdateOrderType
 } from '@/framework/components/common/Portal/type'
 import { buildSummaryExportRow, headerColumnWidth, parse } from '@/framework/components/common/Portal/utils'
+import PortalAdminJump from '@/framework/components/common/PortalAdminJump/index.vue'
 import { getDroppedData } from '@/framework/hooks/antTreeDropSort'
 import bus, { PORTAL_RESIZE } from '@/framework/mitt'
 import { dictStore, useTreeStore } from '@/framework/store/common'

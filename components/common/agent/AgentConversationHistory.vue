@@ -58,22 +58,26 @@
               >{{ folderConvs(f.folderId).length }}</span>
             </button>
             <span class="agent-hist__conv-actions agent-hist__folder-actions">
-              <button
-                type="button"
-                class="agent-hist__conv-act"
-                title="重命名项目"
-                @click.stop="startRenameFolder(f)"
-              >
-                <EditOutlined />
-              </button>
-              <button
-                type="button"
-                class="agent-hist__conv-act is-danger"
-                title="删除项目"
-                @click.stop="removeFolder(f)"
-              >
-                <DeleteOutlined />
-              </button>
+              <a-dropdown :trigger="['click']" placement="bottomRight">
+                <button
+                  type="button"
+                  class="agent-hist__conv-act"
+                  title="更多"
+                  @click.stop
+                >
+                  <EllipsisOutlined />
+                </button>
+                <template #overlay>
+                  <a-menu @click="(info) => onFolderMenu(String(info.key), f)">
+                    <a-menu-item key="rename">
+                      <EditOutlined /> 重命名项目
+                    </a-menu-item>
+                    <a-menu-item key="delete" danger>
+                      <DeleteOutlined /> 删除项目
+                    </a-menu-item>
+                  </a-menu>
+                </template>
+              </a-dropdown>
             </span>
           </div>
           <div
@@ -104,40 +108,36 @@
                   <span class="agent-hist__conv-title">{{ c.title }}</span>
                 </button>
                 <span class="agent-hist__conv-actions">
-                  <button
-                    type="button"
-                    class="agent-hist__conv-act"
-                    :class="{ 'is-on': c.pinned }"
-                    :title="c.pinned ? '取消置顶' : '置顶'"
-                    @click.stop="togglePin(c)"
-                  >
-                    <PushpinFilled v-if="c.pinned" />
-                    <PushpinOutlined v-else />
-                  </button>
-                  <button
-                    type="button"
-                    class="agent-hist__conv-act"
-                    title="移动到项目"
-                    @click.stop="openMove(c)"
-                  >
-                    <FolderOutlined />
-                  </button>
-                  <button
-                    type="button"
-                    class="agent-hist__conv-act"
-                    title="重命名"
-                    @click.stop="startRename(c)"
-                  >
-                    <EditOutlined />
-                  </button>
-                  <button
-                    type="button"
-                    class="agent-hist__conv-act is-danger"
-                    title="删除"
-                    @click.stop="removeConversation(c)"
-                  >
-                    <DeleteOutlined />
-                  </button>
+                  <a-dropdown :trigger="['click']" placement="bottomRight">
+                    <button
+                      type="button"
+                      class="agent-hist__conv-act"
+                      :class="{ 'is-on': c.pinned }"
+                      title="更多"
+                      @click.stop
+                    >
+                      <EllipsisOutlined />
+                    </button>
+                    <template #overlay>
+                      <a-menu @click="(info) => onConvMenu(String(info.key), c)">
+                        <a-menu-item key="pin">
+                          <PushpinFilled v-if="c.pinned" />
+                          <PushpinOutlined v-else />
+                          {{ c.pinned ? '取消置顶' : '置顶' }}
+                        </a-menu-item>
+                        <a-menu-item key="move">
+                          <FolderOutlined /> 移动到项目
+                        </a-menu-item>
+                        <a-menu-item key="rename">
+                          <EditOutlined /> 重命名
+                        </a-menu-item>
+                        <a-menu-divider />
+                        <a-menu-item key="delete" danger>
+                          <DeleteOutlined /> 删除
+                        </a-menu-item>
+                      </a-menu>
+                    </template>
+                  </a-dropdown>
                 </span>
               </div>
             </template>
@@ -193,40 +193,36 @@
             <span class="agent-hist__conv-title">{{ c.title }}</span>
           </button>
           <span class="agent-hist__conv-actions">
-            <button
-              type="button"
-              class="agent-hist__conv-act"
-              :class="{ 'is-on': c.pinned }"
-              :title="c.pinned ? '取消置顶' : '置顶'"
-              @click.stop="togglePin(c)"
-            >
-              <PushpinFilled v-if="c.pinned" />
-              <PushpinOutlined v-else />
-            </button>
-            <button
-              type="button"
-              class="agent-hist__conv-act"
-              title="移动到项目"
-              @click.stop="openMove(c)"
-            >
-              <FolderOutlined />
-            </button>
-            <button
-              type="button"
-              class="agent-hist__conv-act"
-              title="重命名"
-              @click.stop="startRename(c)"
-            >
-              <EditOutlined />
-            </button>
-            <button
-              type="button"
-              class="agent-hist__conv-act is-danger"
-              title="删除"
-              @click.stop="removeConversation(c)"
-            >
-              <DeleteOutlined />
-            </button>
+            <a-dropdown :trigger="['click']" placement="bottomRight">
+              <button
+                type="button"
+                class="agent-hist__conv-act"
+                :class="{ 'is-on': c.pinned }"
+                title="更多"
+                @click.stop
+              >
+                <EllipsisOutlined />
+              </button>
+              <template #overlay>
+                <a-menu @click="(info) => onConvMenu(String(info.key), c)">
+                  <a-menu-item key="pin">
+                    <PushpinFilled v-if="c.pinned" />
+                    <PushpinOutlined v-else />
+                    {{ c.pinned ? '取消置顶' : '置顶' }}
+                  </a-menu-item>
+                  <a-menu-item key="move">
+                    <FolderOutlined /> 移动到项目
+                  </a-menu-item>
+                  <a-menu-item key="rename">
+                    <EditOutlined /> 重命名
+                  </a-menu-item>
+                  <a-menu-divider />
+                  <a-menu-item key="delete" danger>
+                    <DeleteOutlined /> 删除
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
           </span>
         </div>
       </template>
@@ -301,18 +297,19 @@
 
 <script lang="ts" setup>
 import {
-  DeleteOutlined, EditOutlined, FolderOpenOutlined, FolderOutlined, PlusOutlined,
+  DeleteOutlined, EditOutlined, EllipsisOutlined, FolderOpenOutlined, FolderOutlined, PlusOutlined,
   PushpinFilled, PushpinOutlined
 } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+
+import type { AgentConversationHistoryFolder, AgentConversationHistoryItem } from './types'
 
 import {
   assignConversationFolder, createConversationFolder, deleteConversation, deleteConversationFolder,
   listConversationFolders, listConversations, pinConversation, renameConversation, renameConversationFolder
 } from '@/framework/apis/agent'
 
-import type { AgentConversationHistoryFolder, AgentConversationHistoryItem } from './types'
 
 const props = withDefaults(defineProps<{
   /** agent 注册键（历史按它过滤；缺省聚合全部 agent） */
@@ -636,6 +633,20 @@ const openMove = (c: AgentConversationHistoryItem) => {
   moveOpen.value = true
 }
 
+/** 「更多」下拉菜单分发：对话项 */
+const onConvMenu = (key: string, c: AgentConversationHistoryItem) => {
+  if (key === 'pin') void togglePin(c)
+  else if (key === 'move') openMove(c)
+  else if (key === 'rename') startRename(c)
+  else if (key === 'delete') removeConversation(c)
+}
+
+/** 「更多」下拉菜单分发：项目（文件夹）项 */
+const onFolderMenu = (key: string, f: AgentConversationHistoryFolder) => {
+  if (key === 'rename') startRenameFolder(f)
+  else if (key === 'delete') void removeFolder(f)
+}
+
 const submitMove = async () => {
   const c = moveTarget.value
   if (!c || moveSaving.value) return
@@ -765,7 +776,7 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 8px 60px 8px 10px;
+  padding: 8px 34px 8px 10px;
   border: none;
   border-radius: 6px;
   background: none;
@@ -856,7 +867,7 @@ defineExpose({
   display: flex;
   align-items: flex-start;
   gap: 4px;
-  padding: 9px 98px 9px 10px;
+  padding: 9px 34px 9px 10px;
   border: none;
   border-radius: 6px;
   background: none;

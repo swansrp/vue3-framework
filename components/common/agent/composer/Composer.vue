@@ -62,7 +62,7 @@
         <span
           class="bidr-agent-composer__model is-switchable"
           :title="`当前模型：${model}（点击切换）`"
-        >{{ model }}<DownOutlined class="bidr-agent-composer__model-caret" /></span>
+        ><span class="bidr-agent-composer__model-name">{{ model }}</span><DownOutlined class="bidr-agent-composer__model-caret" /></span>
         <template #overlay>
           <a-menu
             :selected-keys="[model]"
@@ -81,7 +81,7 @@
         v-else-if="model"
         class="bidr-agent-composer__model"
         :title="`当前模型：${model}`"
-      >{{ model }}</span>
+      ><span class="bidr-agent-composer__model-name">{{ model }}</span></span>
       <a-button
         v-if="pausable"
         class="bidr-agent-composer__pause"
