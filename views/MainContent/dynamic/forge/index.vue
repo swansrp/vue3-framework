@@ -1,5 +1,8 @@
 <template>
-  <div class="forge-container">
+  <div
+    class="forge-container"
+    :class="{ 'has-history-tab': hasHistoryTab }"
+  >
     <a-tabs
       v-model:active-key="activeTab"
       type="card"
@@ -31,7 +34,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import MatrixManage from './components/MatrixManage.vue'
@@ -40,12 +43,19 @@ import { refreshPortalForMatrix, generatePortalForMatrix } from '../apis/portalG
 import { sysMatrixQueryById } from '../apis/sysMatrixPortalController'
 
 import { getUrlParam } from '@/framework/network/utils'
+import { useTabStore } from '@/framework/store/nav'
+import { isEmbeddedChrome } from '@/framework/utils/embed'
 import PortalConfig from '@/framework/views/MainContent/PortalConfig/index.vue'
 
 const route = useRoute()
 const activeTab = ref('matrix')
 const currentMatrix = ref<MatrixInfo | null>(null)
 const matrixManageRef = ref()
+
+// 路由历史页签条（HistoryTab，固定34px）与页面同处 .content-body，页面按100%取高会把它
+// 算漏——多出的34px变成整页右侧滚动条。完整壳下有页签时扣掉；嵌入壳（无页签）不扣。
+const tabStore = useTabStore()
+const hasHistoryTab = computed(() => tabStore.isNeedNav && !isEmbeddedChrome())
 
 // URL 预选: ?matrix=<matrixId>，供运行态报表页「矩阵配置」跳转
 const applyUrlMatrix = async () => {
@@ -118,6 +128,11 @@ watch(
   padding: 16px;
   height: 100%;
   background: var(--bg-base);
+
+  // 路由页签条与页面是 .content-body 下的兄弟节点，100%会把34px页签条一起算进来
+  &.has-history-tab {
+    height: calc(100% - 34px);
+  }
 
   :deep(.ant-tabs) {
     height: 100%;

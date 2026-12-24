@@ -1,5 +1,8 @@
 <template>
-  <div class="dataset-container">
+  <div
+    class="dataset-container"
+    :class="{ 'has-history-tab': hasHistoryTab }"
+  >
     <!-- 左侧：Dataset分组列表（Portal配置tab自动收起，把宽度让给配置区） -->
     <div
       class="left-panel"
@@ -95,7 +98,7 @@
 import { DoubleLeftOutlined, DoubleRightOutlined, PlusOutlined } from '@ant-design/icons-vue'
 import { message, Modal } from 'ant-design-vue'
 import dayjs from 'dayjs'
-import { h, onMounted, ref, watch } from 'vue'
+import { computed, h, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 import ColumnConfig from './components/ColumnConfig.vue'
@@ -107,6 +110,8 @@ import { refreshPortalForDataset, generatePortalForDataset } from '../apis/porta
 import { sysDatasetGeneralSelect, sysDatasetDeleteItem } from '../apis/sysDatasetPortalController'
 
 import { getUrlParam } from '@/framework/network/utils'
+import { useTabStore } from '@/framework/store/nav'
+import { isEmbeddedChrome } from '@/framework/utils/embed'
 import PortalConfig from '@/framework/views/MainContent/PortalConfig/index.vue'
 
 const route = useRoute()
@@ -118,6 +123,11 @@ const createMode = ref(false)
 const activeTab = ref('sql')
 // 左侧目录折叠：Portal配置内容宽（按钮行+多列配置表），进入该tab自动收起目录让出宽度
 const leftCollapsed = ref(false)
+
+// 路由历史页签条（HistoryTab，固定34px）与页面同处 .content-body，页面按100%取高会把它
+// 算漏——多出的34px变成整页右侧滚动条。完整壳下有页签时扣掉；嵌入壳（无页签）不扣。
+const tabStore = useTabStore()
+const hasHistoryTab = computed(() => tabStore.isNeedNav && !isEmbeddedChrome())
 
 watch(activeTab, (tab) => {
   leftCollapsed.value = tab === 'portal'
@@ -349,6 +359,11 @@ watch(
   gap: 8px;
   background: var(--bg-base);
 
+  // 路由页签条与页面是 .content-body 下的兄弟节点，100%会把34px页签条一起算进来
+  &.has-history-tab {
+    height: calc(100% - 34px);
+  }
+
   .left-panel {
     width: 300px;
     flex-shrink: 0;
@@ -429,10 +444,10 @@ watch(
   }
 
   // PortalConfig组件样式覆盖 - 移除左侧间距让组件紧贴左侧
-  // 高度不走100%链（tab嵌套下百分比链易断导致页面级溢出），
-  // 直接按视口算：顶栏+面包屑+tab页签 ≈ 140px（与ColumnConfig的calc(100vh-300px)同套路）
+  // 高度走100%链：容器已扣掉路由页签条 → .right-panel(定高) → .ant-tabs(100%)
+  // → content-holder(flex:auto) 均定高，不再用 calc(100vh - Npx) 猜视口偏移（猜小了照样溢出）
   :deep(.root) {
-    height: calc(100vh - 140px);
+    height: 100%;
     overflow: auto;
   }
 
