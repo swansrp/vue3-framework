@@ -4,6 +4,7 @@
  * 逻辑：
  *   - 如果 node_modules 不存在，或 package-lock.json 更新过，自动执行 npm install
  *   - 安装前打印提示
+ *   - --align-only：只对齐 package.json 后退出（不安装），供 CI 在 npm install 之前先对齐
  */
 
 import { execSync } from 'child_process'
@@ -17,6 +18,18 @@ const pkgJson = './package.json'
 // 框架新增通用功能的依赖只改该文件；项目 package.json 由本脚本自动对齐（框架版本优先），
 // 写回后 package.json 变新，自然触发下方自动 npm install。
 const frameworkDepsFile = './src/framework/config/framework-deps.json'
+const alignOnly = process.argv.includes('--align-only')
+
+// 沿 npm run 调用链判断 build 前是否会触发依赖对齐（build:prod -> bidr -> npm run install 同样成立）
+const buildTriggersInstall = (scripts, name, seen = new Set()) => {
+    if (seen.has(name)) return false
+    seen.add(name)
+    const cmd = scripts[name] || ''
+    if (cmd.includes('npm run install')) return true
+    const refs = [...cmd.matchAll(/npm run ([\w:@-]+)/g)].map(m => m[1])
+    return refs.some(ref => buildTriggersInstall(scripts, ref, seen))
+}
+
 if (fs.existsSync(frameworkDepsFile) && fs.existsSync(pkgJson)) {
     try {
         const fd = JSON.parse(fs.readFileSync(frameworkDepsFile, 'utf8'))
@@ -37,14 +50,16 @@ if (fs.existsSync(frameworkDepsFile) && fs.existsSync(pkgJson)) {
             fs.writeFileSync(pkgJson, JSON.stringify(pkg, null, 2) + '\n')
             console.log('📝 package.json 已按框架依赖清单(framework-deps.json)对齐')
         }
-        const bp = (pkg.scripts || {})['build:prod'] || ''
-        if (bp && !bp.includes('npm run install')) {
-            console.warn('⚠️ 提示：scripts.build:prod 未前置 npm run install，纯 build 流程不会触发框架依赖同步；建议改为 "npm run install && npm run bidr && ..."')
+        const scripts = pkg.scripts || {}
+        if (!alignOnly && scripts['build:prod'] && !buildTriggersInstall(scripts, 'build:prod')) {
+            console.warn('⚠️ 提示：scripts.build:prod 链路未触发 npm run install，纯 build 流程不会触发框架依赖同步；建议前置 "npm run install && ..."（直接写或经 bidr 间接调用均可）')
         }
     } catch (err) {
         console.error('⚠️ 框架依赖对齐失败（跳过，不影响启动）:', err.message)
     }
 }
+
+if (alignOnly) process.exit(0)
 
 let needInstall = false
 

@@ -96,7 +96,7 @@ Vite 8 默认 `css.preprocessorMaxWorkers: true`（实验特性）：less/scss �
 
 - [ ] 确认目标项目有 `src/framework` 子模块，且能先行升级子模块指针（框架改动先进框架仓，再进项目仓指针）。
 - [ ] `framework-deps.json` 已含 Vite 8 一代依赖（框架仓库更新后项目 `npm run install` 对齐）。
-- [ ] 🔴 **确认对齐真的生效了**：在项目根跑 `node src/framework/script/check-install.js`，输出里**不得**出现 `⚠️ 框架依赖对齐失败`。该脚本的对齐块包在 try/catch 里，`framework-deps.json` 只要不是合法 JSON（注释串里写了裸 `"`），就打一行警告继续跑——构建照绿，依赖版本静默不更新。改完正源先 `node -e "JSON.parse(require('fs').readFileSync('config/framework-deps.json','utf8'))"` 自检。
+- [ ] 🔴 **确认对齐真的生效了**：在项目根跑 `node src/framework/script/check-install.js`，输出里**不得**出现 `⚠️ 框架依赖对齐失败`。该脚本的对齐块包在 try/catch 里，`framework-deps.json` 只要不是合法 JSON（注释串里写了裸 `"`），就打一行警告继续跑——构建照绿，依赖版本静默不更新。改完正源先 `node -e "JSON.parse(require('fs').readFileSync('config/framework-deps.json','utf8'))"` 自检。另：`⚠️ 提示：scripts.build:prod 链路未触发 npm run install...` 只是提示不是失败——脚本沿 `npm run` 调用链判断，`build:prod` 经 `bidr` 间接调 `npm run install` 的不算缺。若项目 CI 的命令是 `npm install && npm run build:prod`（共享 `pipeline.yaml` 默认如此），第一次安装发生在对齐之前：想让它先对齐，构建命令前置 `node src/framework/script/check-install.js --align-only`（只对齐 package.json、不安装），或直接把项目 `package.json` 对齐后提交。
 - [ ] 项目根 `tsconfig.json` 加 `"exclude": ["node_modules", "dist", "src/framework/config"]`：主程序的 `include: src/**/*.ts` 会把 `src/framework/config/vite.config.ts` 收进来，而它又是 `references` 指向的 composite 子项目源文件，同一份文件两个程序各收一次 ⇒ TS 5.9 起报 `TS6305 Output file ... has not been built`。`config/` 下只有 `vite.config.ts`／`tsconfig.node.json`／`framework-deps.json` 三个文件、全仓无人 import，排掉零影响。
 - [ ] `vite.config.ts`：legacy 删除 / target 钉基线 / manualChunks → codeSplitting / external 迁移。
 - [ ] `main.ts` 删 `regenerator-runtime`；App.vue 无 `hash-priority="high"`。
