@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 
+import { title as pkgTitle } from '../../../package.json'
+
 import { apiType, baseDomain, buildGetApiByType } from '@/framework/apis'
 import { request } from '@/framework/network/request'
 
@@ -10,15 +12,16 @@ import { request } from '@/framework/network/request'
  * SSO「返回X」、App.vue 浏览器标题四处接线供值。
  *
  * <p>回落纪律：端点不可达（dev 无后端）、超时、业务失败、字段 null/空串，一律本地回落
- * 墨枢默认——productName 恒非空；logo/theme/subtitle 置 null，消费方各自本地兜底。
+ * 宿主 package.json title 默认——productName 恒非空；logo/theme/subtitle 置 null，消费方各自本地兜底。
  * 拉取全程静默（不转菊花、不弹错、不阻塞渲染）：品牌是装饰面，宁可默认快显也不许吊住启动。</p>
  */
 
 /**
- * 缺省产品名：与后端 BrandingController.DEFAULT_PRODUCT_NAME、package.json title
- * （回落正源）三处一致，任何一处失联都回落到同一品牌。
+ * 缺省产品名＝宿主项目 package.json 的 title（与 App.vue document.title 同源同值）：
+ * 各项目装出来各显示各的，不写死业务名。后端 /web/branding 的 productName 腿
+ * （platform.branding.* 参数或业务 BrandingProvider Bean）非空时优先生效。
  */
-const DEFAULT_PRODUCT_NAME = '墨枢'
+const DEFAULT_PRODUCT_NAME = pkgTitle
 
 /**
  * 拉取超时（ms）：品牌值不在就 3s 内放弃，走本地默认。
@@ -54,7 +57,7 @@ let inflight: Promise<void> | null = null
 export const useBrandStore = defineStore('brandStore', {
   state: () => {
     return {
-      productName: DEFAULT_PRODUCT_NAME, // 产品名，恒非空（拉取失败/缺失回落墨枢）
+      productName: DEFAULT_PRODUCT_NAME, // 产品名，恒非空（拉取失败/缺失回落 package.json title）
       logoUrl: null as string | null, // logo 地址（data URI 或完整 URL），null＝消费方用本地 logo
       themePrimary: null as string | null, // 主题主色（CSS 色值），null＝不做任何点缀
       loginSubtitle: null as string | null, // 登录页副标题，null＝不渲染副标题元素
